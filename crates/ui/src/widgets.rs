@@ -25,6 +25,20 @@ pub fn icon(id: &str) -> Html {
 pub fn spin() -> Html {
     html! {<span class="spin">{icon("loader-circle")}</span>}
 }
+pub fn connection_mark(phase: Phase) -> Html {
+    match phase {
+        Phase::Verified => icon("circle-check"),
+        Phase::Failed | Phase::Unverified => icon("triangle-alert"),
+        Phase::Starting | Phase::Stopping => spin(),
+        Phase::Idle | Phase::Ready => html! {<i class="dot"/>},
+    }
+}
+
+pub fn progress(fraction: f64) -> Html {
+    let fill = fraction.clamp(0.0, 1.0);
+    html! {<div class="progress"><div style={format!("transform:scaleX({fill})")}/></div>}
+}
+
 pub fn mark(server: &Server) -> Html {
     if let Some(country) = &server.country {
         html! {<img class="flag" alt="" src={format!("flags/{country}.png")}/>}

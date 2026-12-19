@@ -18,5 +18,5 @@ wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 gloo-timers = {version = "0.3",features=["futures"]}
 gloo-events = "0.2"
-web-sys = {version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlDialogElement", "HtmlInputElement","HtmlTextAreaElement","HtmlSelectElement","HtmlAnchorElement","HtmlFormElement","HtmlButtonElement", "FormData", "Event", "KeyboardEvent", "Navigator", "Clipboard","ClipboardEvent","EventTarget","DomRect", "FileList", "File", "Blob", "Url", "DataTransfer", "DragEvent", "DomTokenList", "MediaQueryList","Location", "Storage", "CssStyleDeclaration", "ScrollIntoViewOptions", "ScrollLogicalPosition"]}
+web-sys = {version = "0.3", features = ["Window", "Document", "Element", "HtmlElement", "HtmlDialogElement", "HtmlInputElement","HtmlTextAreaElement","HtmlSelectElement","HtmlAnchorElement","HtmlFormElement","HtmlButtonElement", "FormData", "Event", "KeyboardEvent", "Navigator", "Clipboard","ClipboardEvent","EventTarget","DomRect", "FileList", "File", "Blob", "Url", "DataTransfer", "DragEvent", "DomTokenList","Location", "Storage", "CssStyleDeclaration", "ScrollIntoViewOptions", "ScrollLogicalPosition"]}
 console_error_panic_hook = "0.1"

@@ -68,6 +68,6 @@ pub(super) fn usage_ui(lang: Language, u: &Usage) -> Html {
         <div class="quota-top"><span>{text}</span>
             if let Some(t)=u.expires {<span class={expired.then_some("error-text")}>{format!("{} {}",if expired{lang.expired()}else{lang.expires()},when(lang, t))}</span>}
         </div>
-        if let Some(total)=u.total {<div class="progress"><div style={format!("width:{}%",((used as f64)*100./(total.max(1) as f64)).min(100.))}/></div>}
+        if let Some(total)=u.total {{progress(used as f64 / total.max(1) as f64)}}
     </div>}
 }

@@ -42,7 +42,8 @@ try{
     await delay(200);
   }
   assert(endpoint?.webSocketDebuggerUrl,'test WebView2 endpoint did not become ready');
-  browser=await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
+  // Playwright otherwise overrides the Windows reduced-motion preference.
+  browser=await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl,{noDefaults:true});
   const errors=[];
   for(let n=0;n<60;n++){
     page=browser.contexts().flatMap(c=>c.pages()).find(p=>/^https?:\/\/tauri\.localhost\//.test(p.url()));
@@ -57,13 +58,46 @@ try{
   const nav=name=>btn(name,page.locator('.dock nav')).click();
   const shot=async label=>{await page.waitForTimeout(300);await page.screenshot({path:'qa/artifacts/native-'+label+'.png'})};
   await page.waitForSelector('.welcome');
+  // Keep the host's actual WebView2 media preference for this probe.
+  const motion = await page.evaluate(() => ({
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    disabled: document.querySelector('.shell').classList.contains('no-motion'),
+    duration: getComputedStyle(document.querySelector('.nav-highlight')).transitionDuration
+  }));
+  console.log('WebView2 motion on startup', motion);
+  assert.equal(motion.disabled,false);
+  assert(parseFloat(motion.duration)>0);
   const nativeLanguage=()=>page.evaluate(()=>window.__TAURI__.core.invoke('ui_language'));
   if(await nativeLanguage()==='ru')await btn('Switch to English').click();
   await page.waitForSelector('html[lang="en"] .welcome');
   assert.equal(await nativeLanguage(),'en');
   await shot('welcome-en');
+  const toggle=page.getByRole('switch',{name:'Smooth transitions'});
+  for(const enabled of [false,true]){
+    await nav('Settings');
+    assert.equal(await toggle.getAttribute('aria-checked'),String(!enabled));
+    if(!enabled)await shot('motion-on');
+    await toggle.click();
+    await page.waitForFunction(async expected=>{
+      const state=JSON.parse(await window.chumaInvoke(JSON.stringify({Poll:{revision:0}})));
+      return state.State.snapshot.settings.motion===expected;
+    },enabled);
+    await page.reload();
+    await page.waitForSelector('.welcome');
+    assert.equal(await page.evaluate(()=>matchMedia('(prefers-reduced-motion: reduce)').matches),motion.reduced);
+    assert.equal(await page.locator('.nav-highlight').evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)>0),enabled);
+  }
+  console.log('Both motion settings persisted after reload independent of Windows.');
+  await page.evaluate(()=>{
+    window.observedMotion=new Set();
+    document.addEventListener('transitionrun',e=>{
+      if(e.propertyName==='clip-path')window.observedMotion.add(e.target.className);
+    });
+  });
   await nav('Settings');
   await btn('Connection',page.locator('.page-tabs')).click();
+  await page.waitForFunction(()=>window.observedMotion.has('nav-highlight') && window.observedMotion.has('tab-highlight'));
+  console.log('WebView2 played both navigation and settings transitions.');
   await btn('Check TUN').click();
   await page.locator('.tun-result').filter({hasText:'The core accepted the TUN configuration.'}).waitFor();
   await page.locator('#ui-language').selectOption('ru');
@@ -86,13 +120,17 @@ try{
   await nav('Настройки');
   await btn('Подключение',page.locator('.page-tabs')).click();
   await page.getByLabel('Локальный порт',{exact:true}).fill(String(clientPort));
+  await page.getByLabel('Локальный порт',{exact:true}).press('Enter');
   await btn('Проверить TUN').click();
   await page.locator('.tun-result').filter({hasText:'Ядро приняло конфигурацию TUN'}).waitFor();
   await shot('tun-check');
   await btn('Дополнительно',page.locator('.page-tabs')).click();
   await page.getByLabel('Адрес проверки',{exact:true}).fill('http://192.0.2.1/check');
-  await btn('Сохранить',page.locator('.page-head')).click();
-  await page.getByText('Настройки сохранены.').waitFor();
+  await page.getByLabel('Адрес проверки',{exact:true}).blur();
+  await page.waitForFunction(async port=>{
+    const {settings}=JSON.parse(await window.chumaInvoke(JSON.stringify({Poll:{revision:0}}))).State.snapshot;
+    return settings.port===port && settings.test_url==='http://192.0.2.1/check';
+  },clientPort);
   await nav('Подключение');
   await page.locator('#quick-url').fill('http://127.0.0.1:'+sub+'/subscription');
   assert.equal(await page.locator('.welcome .mode-select').count(),0);

@@ -22,6 +22,12 @@ try{
     if(!$process.WaitForExit(6000)){throw "Window close did not exit Chuma."}
     if($process.ExitCode -ne 0){throw "Exit code $($process.ExitCode)"}
     Write-Output 'Native client exited normally'
+    $cli=Join-Path $exe.DirectoryName 'chumactl.exe'
+    $saved=(& $cli list --json --data-dir $env:CHUMA_DATA_DIR | ConvertFrom-Json).settings
+    if ($LASTEXITCODE -ne 0 -or !$saved.motion -or $saved.test_url -ne 'http://192.0.2.1/check') {
+        throw 'Test settings did not persist across processes.'
+    }
+    Write-Output 'Reopened test profile. Motion enabled.'
 }finally{
     if(!$process.HasExited){
         $null=$process.CloseMainWindow()

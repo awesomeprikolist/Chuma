@@ -20,6 +20,7 @@ try{
   assert.equal(await url.getAttribute('type'),'text');
   assert.equal(await page.locator('.mode-select').count(),0);
   await page.emulateMedia({reducedMotion:'no-preference'});
+  await page.waitForSelector('.shell:not(.no-motion)');
   await url.fill('https://example.net/sub?test=1');
   await page.evaluate(()=>document.fonts.ready);
   // Compare the layout box, independent of the animated transform and
@@ -38,7 +39,6 @@ try{
   await page.getByRole('switch',{name:'Плавные переходы'}).click();
   await page.locator('.shell.no-motion').waitFor();
   assert.equal(await page.locator('.page-tabs .tab').first().evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
-  await btn('Сохранить').click();
   await waitChange(async()=>!(await state()).settings.motion);
   await nav('Маршруты');
   const proxyTitle='Через прокси';

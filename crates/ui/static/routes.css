@@ -84,11 +84,9 @@
   .route-default{flex-wrap:wrap;gap:11px}
   .route-default .tab{padding-inline:13px}
   .shell{--dock:72px}
-  .dock .nav{height:48px}
 }
 @media(max-width:520px){
   .shell{--dock:66px}
-  .dock .nav{height:43px}
   .dock nav{max-width:354px}
   .head-tools{justify-content:flex-start}
   .route-default .tabs,.routes .page-head .head-tools .route-profile{flex:auto}

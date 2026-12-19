@@ -24,7 +24,7 @@ const choose=async(title,className,mode)=>{
   await expectTheme(className,className==='light');
   assert.equal((await state()).settings.theme,mode);
   assert.equal(await btn('Отменить',page.locator('.page-head')).count(),0);
-  assert(await btn('Сохранить',page.locator('.page-head')).isDisabled());
+  assert.equal(await btn('Сохранить',page.locator('.page-head')).count(),0);
   await nav('Подключение');
   await expectTheme(className,className==='light');
 };
@@ -68,10 +68,10 @@ try{
   await flag.click();
   await btn('Светлая').click();
   await expectTheme('light',true);
-  assert.equal((await state()).settings.mask_hosts,false,'theme choice submitted unrelated edits');
+  assert.equal((await state()).settings.mask_hosts,true,'theme change overwrote a saved switch');
   assert.equal(await flag.getAttribute('aria-checked'),'true');
-  await btn('Отменить',page.locator('.page-head')).click();
-  assert.equal(await flag.getAttribute('aria-checked'),'false');
+  await flag.click();
+  await page.locator('.settings .switch[aria-label="Скрывать адреса"][aria-checked="false"]').waitFor();
   await expectTheme('light',true);
   await page.reload();
   await page.waitForSelector('.hero');

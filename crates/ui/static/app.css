@@ -2,6 +2,7 @@
     --ui: 'Manrope Variable', 'Segoe UI', sans-serif;
     --signature: Priestacy, Allison, var(--ui);
     --ease: cubic-bezier(.21,.72,.24,1);
+    --glide: cubic-bezier(.32,.08,.18,1);
     font: 500 14px/1.5 var(--ui);
     background: #000;
     color: #f5f3ed;
@@ -17,9 +18,11 @@ button, input, select, textarea { border: 0; border-radius: 12px; background: no
 button,select { cursor:pointer; }
 button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; line-height: 1.24; user-select:none; }
 button,.picker,.input,.input-icon {
-    transition:background-color .2s, color .18s, border-color .2s, box-shadow .24s, transform .2s var(--ease), opacity .18s;
+    transition:background-color .2s, color .18s, border-color .2s, box-shadow .24s, transform .16s var(--ease), opacity .18s;
 }
-button:not(:disabled):active { transform:scale(.97); transition-duration:.08s; }
+:root:not([data-keyboard]) .shell:not(.no-motion) button:enabled:active:not(.nav,.tab,.server-name,.column) {
+    transform:scale(.97); transition-duration:.1s;
+}
 button:disabled, input:disabled, select:disabled, .locked { cursor: default; opacity: .48; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
@@ -33,7 +36,6 @@ img,.icon { display:block; pointer-events:none; user-select:none; }
 .icon { fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; width:18px; height:18px; flex:none; }
 .spin { display: inline-flex; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg) } }
-@keyframes enter { from { opacity:0; transform:translateY(7px) } to { opacity:1; transform:none } }
 .boot { height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:15px; }
 .boot img { width:46px; }
 .boot strong {font:400 64px/1.5 var(--signature)}
@@ -96,24 +98,26 @@ img,.icon { display:block; pointer-events:none; user-select:none; }
 .brand{height:100%;display:flex;align-items:center;justify-content:flex-start}
 .brand span,.brand img{pointer-events:none}
 .brand span{font:400 32px/1.65 var(--signature);padding-left:6px}
-.dock nav,.win-controls {display:flex;align-items:center}
+.win-controls {display:flex;align-items:center}
+.dock nav,.nav-highlight{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
 .dock nav{
-    border-radius:var(--btn-radius);gap:3px;padding:5px;
+    border-radius:var(--btn-radius);padding:5px;width:clamp(636px,53vw,720px);
     background:var(--surface);box-shadow:inset 0 0 0 1px var(--line);
 }
-.nav {position:relative;gap:7px;color:var(--muted);height:36px;font-size:12.5px;
-    padding-inline:clamp(11px,1.05vw,19px);font-weight:540;white-space:nowrap;border-radius:var(--btn-radius)}
-.nav .icon{width:16px;height:16px;stroke-width:1.75}
-.nav:hover{background:var(--hover);color:var(--color)}
-.nav.active{background:var(--color);color:var(--bg);font-weight:650}
-.nav .changed{position:absolute;top:6px;right:9px}
+.nav-face {display:flex;align-items:center;justify-content:center;position:relative;gap:7px;height:36px;
+    font-size:12.5px;line-height:1.24;font-weight:580;white-space:nowrap;border-radius:var(--btn-radius)}
+.nav-face .icon{width:16px;height:16px;stroke-width:1.75}
+.nav{color:var(--muted)}
+.nav .changed{position:absolute;top:6px;right:9px;z-index:1}
 .nav.active .changed{color:var(--accent)}
+.nav:focus-visible{outline-offset:1px}
 .dock-info{justify-self:end;min-width:0;color:var(--muted)}
 .live-summary{font-variant-numeric:tabular-nums;font-size:12px;gap:9px;min-height:38px;white-space:nowrap}
 .live-summary:hover{color:var(--color)}
 .dot{height:6px;width:6px;background:currentColor;display:inline-block;flex:none;border-radius:50%}
 .dot.alert,.dot.changed,.error-text{color:var(--alert)}
-.dot.live-nav{color:var(--tint)}
+.live-summary .icon,.status .icon{width:16px;height:16px;stroke-width:2}
+.live-summary>.icon,.status.verified .icon{color:var(--tint)}
 .win-controls{height:100%;gap:2px;padding:0 6px}.win-controls .win-button{width:39px;height:28px;border-radius:var(--btn-radius)}
 .win-button{color:var(--muted);height:33px;width:33px}
 .win-button .icon{width:15px;height:15px;stroke-width:1.55}
@@ -121,8 +125,8 @@ img,.icon { display:block; pointer-events:none; user-select:none; }
 .win-button:hover{background:var(--hover);color:var(--color)}
 .close-win:hover{background:#82172d;color:white}
 .body {min-width:0;min-height:0}
-#workspace{overflow:auto;min-width:0;height:100%;outline:0;overscroll-behavior:contain}
-.content{max-width:var(--max);margin:auto;padding:0 var(--pad) 44px;animation:enter .25s var(--ease)}
+#workspace{overflow:auto;overflow-x:hidden;min-width:0;height:100%;outline:0;overscroll-behavior:contain}
+.content{max-width:var(--max);margin:auto;padding:0 var(--pad) 44px}
 .connect .content{max-width:none;padding:0;min-height:100%;display:flow-root}
 .hero, .welcome { color:var(--color); background:var(--bg); }
 .page-head,.page-title,.section-title,.between,.actions,.row-actions,.head-tools,.inline-actions,.buttons,.center{display:flex;align-items:center;gap:10px;min-width:0}
@@ -200,8 +204,7 @@ textarea.input { height:auto; min-height:86px; padding:12px; resize:vertical; li
 .dim { color:var(--dim); }
 .tabs { display:flex; align-items:stretch; gap:3px; border-radius:var(--btn-radius); padding:4px; background:var(--input); max-width:100%; }
 .tab { position:relative; font-size:13px; height:36px; border-radius:var(--btn-radius); padding:0 16px; font-weight:570; color:var(--muted); white-space:nowrap; }
-.tab:hover {background:var(--hover); color:var(--color)}
-.tab.current { color:var(--bg); background:var(--color);font-weight:650 }
+.tab.current {color:var(--bg)}
 .tab .count { opacity:.78 }
 .page-tabs {width:max-content;background:var(--surface)}
 .settings-bar{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:22px}

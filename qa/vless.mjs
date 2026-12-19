@@ -42,7 +42,7 @@ try{
   assert.deepEqual(await page.locator('.hero .mode-select option').allTextContents(),['Системный прокси','VPN · TUN']);
   assert.equal(await page.locator('.hero .connect-btn').innerText(),'Подключить');
   await clipboard(second+'\n'+third);
-  await btn('Из буфера обмена').click();
+  await btn('Вставить',page.locator('.tools')).click();
   await page.locator('.server-row').nth(2).waitFor();
   assert.equal(await dialog.count(),0);
   assert.equal((await state()).servers.length,3);
@@ -57,7 +57,7 @@ try{
   await btn('Сохранить',dialog).click();
   await page.locator('.server-row').nth(4).waitFor();
   await clipboard(share(6,'Мадрид')+'\nvless://invalid@bad.example.org');
-  await btn('Из буфера обмена').click();
+  await btn('Вставить',page.locator('.tools')).click();
   await dialog.locator('.preview-box').filter({hasText:'Пропущено'}).waitFor();
   assert.equal((await state()).servers.length,5,'incomplete subscription was saved without review');
   await page.keyboard.press('Escape');

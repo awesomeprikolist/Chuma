@@ -138,8 +138,8 @@ impl App {
             Some(lang.wait_for_tests())
         } else if self.route_dirty {
             Some(lang.save_routes_before_update())
-        } else if self.page == Page::Settings && self.settings_dirty() {
-            Some(lang.save_before_update())
+        } else if self.editing.is_some() || !self.picks.is_empty() {
+            Some(lang.finish_setting())
         } else if !self.link.trim().is_empty() {
             Some(lang.complete_import_before_update())
         } else {
@@ -199,7 +199,7 @@ impl App {
             if let Some(percent)=self.releases.progress {
                 <div role="status" class="stack">
                     <span>{if percent>=100 {lang.launching_installer().to_string()}else if percent==0{lang.starting_download().to_string()}else{lang.downloading(percent)}}</span>
-                    <div class="progress"><div style={format!("width:{percent}%")}/></div>
+                    {progress(f64::from(percent) / 100.0)}
                 </div>
             } else if let Some(reason)=blocker {
                 <div class="info-line">{icon("info")}<span>{reason}</span></div>

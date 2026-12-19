@@ -98,11 +98,12 @@ try{
   await shot('network');
   const originalPort=(await state()).snapshot.settings.port;
   await field('Локальный порт').fill('0');
-  await click('Сохранить',page.locator('.page-head'));
+  await field('Локальный порт').blur();
   await page.getByText(/Порт прокси должен быть/).waitFor();
   assert.equal((await state()).snapshot.settings.port,originalPort);
+  assert.equal(await field('Локальный порт').inputValue(),String(originalPort));
   await field('Локальный порт').fill('2091');
-  await click('Сохранить',page.locator('.page-head'));
+  await field('Локальный порт').press('Enter');
   await waitChange(async()=> (await state()).snapshot.settings.port===2091);
   await click('Дополнительно',page.locator('.page-tabs'));
   await shot('advanced-small',740,560);
@@ -110,12 +111,10 @@ try{
   assert.equal(await field('Одновременные проверки').inputValue(),'10');
   await field('Время ожидания').selectOption('15');
   await field('Одновременные проверки').selectOption('5');
-  await click('Сохранить',page.locator('.page-head'));
   await waitChange(async()=> (await state()).snapshot.settings.test_concurrency===5);
   assert.equal((await state()).snapshot.settings.test_timeout,15);
   await click('Подключение',page.locator('.page-tabs'));
   await click('По умолчанию');
-  await click('Сохранить',page.locator('.page-head'));
   await waitChange(async()=> (await state()).snapshot.settings.test_timeout===5);
   assert.equal((await state()).snapshot.settings.test_concurrency,10);
   assert.equal((await state()).snapshot.settings.port,originalPort);

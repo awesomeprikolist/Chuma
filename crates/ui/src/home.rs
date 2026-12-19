@@ -1,4 +1,5 @@
 use super::*;
+use dialogs::ImportTab;
 
 // Keep the rows shared between timer/traffic frames and modal edits. The
 // snapshot handler drops this cache on every change to profiles or settings.
@@ -12,6 +13,8 @@ pub(super) struct Table {
     limit: usize,
     active: Option<String>,
     test: Option<Progress>,
+    pending: bool,
+    clipboard_pending: bool,
     view: Html,
 }
 impl Table {
@@ -22,8 +25,10 @@ impl Table {
             && self.sort == app.sort
             && self.reverse == app.reverse
             && self.limit == app.limit
-            && self.active == app.live.server
+            && self.active.as_deref() == app.active_server_id()
             && self.test == app.live.test
+            && self.pending == app.pending
+            && self.clipboard_pending == app.clipboard_pending
             && self.checked == app.checked
     }
 }
@@ -121,13 +126,14 @@ impl App {
                 <form class="quick-url" {onsubmit}>
                     <label for="quick-url">{lang.subscription_or_server()}</label>
                     <div class="address-entry">
-                        <input id="quick-url" aria-label={lang.subscription_or_server()} placeholder={lang.url_placeholder()} autocapitalize="off" type="text"
+                        <input id="quick-url" aria-label={lang.subscription_or_server()} aria-describedby="provider-link-hint" placeholder={lang.url_placeholder()} autocapitalize="off" type="text"
                             autocomplete="off" spellcheck="false" required=true readonly={self.pending} value={self.link.clone()}
                             oninput={ctx.link().callback(|e|edit(move|a|a.link=int_value(e)))}/>
                         <button class="button ts-button primary" disabled={self.pending||!has_input} type="submit">
                             if self.pending && !self.clipboard_pending {{spin()}}{lang.add()}
                         </button>
                     </div>
+                    <p id="provider-link-hint">{lang.provider_link_hint()}</p>
                 </form>
                 <div class="import-list">
                     {item("clipboard-paste",lang.clipboard_import(),lang.clipboard_hint(),ctx.link().callback(|_|Msg::Paste))}
@@ -138,6 +144,15 @@ impl App {
                 }
             </div>
         </section>}
+    }
+
+    fn active_server_id(&self) -> Option<&str> {
+        self.live.server.as_deref().filter(|_| self.live.running())
+    }
+
+    fn next_server(&self) -> Option<&Server> {
+        let current = self.active_server_id()?;
+        self.data.selected_server().filter(|s| s.id != current)
     }
 
     fn hero(&self, ctx: &Ctx) -> Html {
@@ -165,29 +180,32 @@ impl App {
         } else {
             lang.mode_hint(self.data.settings.mode).to_string()
         };
-        let next = if active {
-            self.data.selected_server().filter(|s| s.id != p.id)
-        } else {
-            None
-        };
         let name = server_name(p);
         html! {<>
             <section class={classes!("hero",active.then_some("connected"))}>
                 {self.fresco()}
                 <div class="hero-content">
-                    <div class={classes!("status",(live.phase==Phase::Verified).then_some("verified"),error.then_some("failure"))} title={live.message.clone()}>
-                        <i class="dot"/>{status}
-                        if active {<span class="timer">{duration(live.elapsed)}</span>}
+                    <div class="hero-summary">
+                        <div class={classes!("status",(live.phase==Phase::Verified).then_some("verified"),error.then_some("failure"))} title={live.message.clone()}>
+                            {connection_mark(live.phase)}
+                            <span role="status">{status}</span>
+                            if active {<span class="timer">{duration(live.elapsed)}</span>}
+                        </div>
+                        if active{
+                            <button class="live-capsule" type="button" title={lang.session_stats()} onclick={ctx.link().callback(|_|Msg::Go(Page::Traffic))}>
+                                {icon("arrow-down")}<span>{lang.rate(lang.bytes(live.down_rate))}</span><i/>{icon("arrow-up")}<span>{lang.rate(lang.bytes(live.up_rate))}</span>
+                            </button>
+                        }
                     </div>
-                    <h2 class={classes!((name.chars().count()>15).then_some("lengthy"),(name.chars().count()>26).then_some("very-long"))} title={name.clone()}><span>{name}</span></h2>
-                    <div class="hero-meta"><span>{protocol(p)}</span><i/>
+                    <h2 class={classes!((name.chars().count()>15).then_some("lengthy"),(name.chars().count()>26).then_some("very-long"))} title={name.clone()}><span key={p.id.clone()}>{name}</span></h2>
+                    <div class="hero-meta" key={p.id.clone()}><span>{protocol(p)}</span><i/>
                         if let Some(ms)=p.latency.filter(|ms|*ms>=0){<span>{lang.response_ms(ms)}</span><i/>}
                         <span class="host">{if self.data.settings.mask_hosts{lang.address_hidden().into()}else{format!("{} · {}",p.host,p.port)}}</span>
                     </div>
                     <div class="hero-actions">
                         <button type="button" class={classes!("button","ts-button","connect-btn",if active{"secondary"}else{"primary"})}
                             onclick={cmd(ctx,connect,After::Stay)} disabled={busy||(!active&&self.data.capabilities.core.is_none())}
-                            title="Ctrl+Enter">{loading(busy,"power")}{if active||live.phase==Phase::Stopping{lang.disconnect()}else{lang.connect()}}</button>
+                            title="Ctrl+Enter">{icon("power")}{if active||live.phase==Phase::Stopping{lang.disconnect()}else{lang.connect()}}</button>
                         if self.data.settings.mode != Mode::Local {{self.mode_select(ctx)}}
                     </div>
                     <div class="connection-line">
@@ -200,17 +218,12 @@ impl App {
                             <span>{hint}</span>
                         </button>
                     </div>
-                    if active{
-                    <button class="live-capsule" type="button" title={lang.session_stats()} onclick={ctx.link().callback(|_|Msg::Go(Page::Traffic))}>
-                        {icon("arrow-down")}<span>{lang.rate(lang.bytes(live.down_rate))}</span><i/>{icon("arrow-up")}<span>{lang.rate(lang.bytes(live.up_rate))}</span>
-                    </button>
-                    }
                 </div>
             </section>
             if error{<div class="warning">{icon("triangle-alert")}<span>{&live.message}</span>
                 if live.running(){<button class="text-btn" onclick={cmd(ctx,Request::Verify,After::Stay)}>{lang.retry()}</button>}
             </div>}
-            if let Some(next)=next{
+            if let Some(next)=self.next_server(){
                 <div class="info-line">{icon("info")}<span>{lang.next_server(server_name(next))}</span>
                     <button class="text-btn" onclick={cmd(ctx,Request::Select{id:p.id.clone()},After::Stay)}>{lang.discard()}</button>
                 </div>
@@ -283,8 +296,10 @@ impl App {
             reverse: self.reverse,
             checked: self.checked.clone(),
             limit: self.limit,
-            active: self.live.server.clone(),
+            active: self.active_server_id().map(str::to_owned),
             test: self.live.test.clone(),
+            pending: self.pending,
+            clipboard_pending: self.clipboard_pending,
             view: view.clone(),
         }));
         view
@@ -298,12 +313,61 @@ impl App {
             .collect()
     }
 
+    fn import_options(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
+        let editor = |tab| {
+            click(ctx, move |app| {
+                app.open(Dialog::Import);
+                app.set_import_tab(tab);
+            })
+        };
+        let file = |id: &'static str| {
+            Callback::from(move |_| {
+                close_import_options();
+                file_picker(id);
+            })
+        };
+        html! {<>
+            <button type="button" class="button import-trigger" id="import-trigger" popovertarget="import-options"
+                title={lang.import_methods()} disabled={self.pending}>
+                {lang.add()}{icon("chevron-down")}
+            </button>
+            <div class="import-options" id="import-options" role="group" aria-label={lang.import_methods()} popover="auto">
+                <button type="button" onclick={editor(ImportTab::Subscription)}>{icon("link-2")}{lang.subscription()}</button>
+                <button type="button" onclick={editor(ImportTab::Configuration)}>{icon("file-json")}{lang.configuration()}</button>
+                <button type="button" onclick={editor(ImportTab::Manual)}>{icon("pencil")}{lang.manual_entry()}</button>
+                <button type="button" onclick={file("import-file")}>{icon("folder-open")}{lang.file_import()}</button>
+                <button type="button" onclick={file("qr-file")}>{icon("qr-code")}{lang.qr_file()}</button>
+            </div>
+        </>}
+    }
+
     fn build_servers(&self, ctx: &Ctx) -> Html {
         let lang = self.lang();
         let rows = self.filtered();
         let saved = self.data.servers.iter().filter(|s| s.favorite).count();
         let n = rows.len();
         let checked = !self.checked.is_empty();
+        let test_count = if checked { self.checked.len() } else { n };
+        let switching = self.next_server().is_some();
+        // Keep one moving surface behind the rows. A filter, a sort or a
+        // distant jump should never sweep through unrelated server names.
+        let visible = &rows[..n.min(self.limit)];
+        let position = |id: &str| visible.iter().position(|s| s.id == id);
+        let highlight = self
+            .data
+            .selected
+            .as_deref()
+            .and_then(position)
+            .map(|index| {
+                let slide = self
+                    .previous_selection
+                    .as_deref()
+                    .and_then(position)
+                    .is_some_and(|from| from.abs_diff(index) <= 5);
+                html! {<span class={classes!("server-highlight",slide.then_some("sliding"))}
+                aria-hidden="true" style={format!("transform:translateY({}%)", index * 100)}/>}
+            });
         let sort = |sort: Sort, text: &str| {
             html! {
                 <button class={classes!("column", (self.sort==sort).then_some("sorted"))} type="button" onclick={click(ctx,move|a|{
@@ -321,12 +385,6 @@ impl App {
             }
         };
         let all = n > 0 && self.checked.len() == n;
-        let width = (if let Some(t) = &self.live.test {
-            100 * t.completed / t.total.max(1)
-        } else {
-            0
-        })
-        .to_string();
         html! {<section class="servers surface">
             <div class="tools">
                 <div class="tabs">{tabs(false,lang.all_servers(),self.data.servers.len())}{tabs(true,lang.favorites(),saved)}</div>
@@ -338,12 +396,18 @@ impl App {
                         {icon("layers")}<span>{lang.sources()}</span>
                     </button>
                     if self.live.test.is_some(){
-                        <button class="button compact secondary" onclick={cmd(ctx,Request::CancelTest,After::Stay)}>{icon("circle-stop")}{lang.stop()}</button>
+                        <button class="button compact secondary test-action" onclick={cmd(ctx,Request::CancelTest,After::Stay)}>{icon("circle-stop")}{lang.stop()}</button>
                     }else{
-                        <button class="button compact secondary" disabled={n==0} onclick={click(ctx,|a|a.open(Dialog::Test(a.action_ids())))}>{icon("gauge")}{lang.test()}</button>
+                        <button class="button compact secondary test-action" disabled={test_count==0} aria-describedby="test-scope"
+                            title={lang.server_count(test_count)} onclick={click(ctx,|a|a.open(Dialog::Test(a.action_ids())))}>
+                            {icon("gauge")}{lang.test()}<span class="test-count" aria-hidden="true">{test_count}</span>
+                            <span id="test-scope" hidden=true>{lang.server_count(test_count)}</span>
+                        </button>
                     }
-                    <button class="button secondary paste-action" type="button" title={lang.paste_hint()} aria-label={lang.clipboard_import()} disabled={self.pending} onclick={ctx.link().callback(|_|Msg::Paste)}>{loading(self.clipboard_pending,"clipboard-paste")}</button>
+                    <button class="button secondary paste-action" type="button" title={lang.paste_hint()} aria-keyshortcuts="Control+v" aria-busy={self.clipboard_pending.to_string()}
+                        disabled={self.pending} onclick={ctx.link().callback(|_|Msg::Paste)}>{loading(self.clipboard_pending,"clipboard-paste")}{lang.paste()}</button>
                     {self.always_add(ctx)}
+                    {self.import_options(ctx)}
                 </div>
             </div>
             if checked || !self.group.is_empty() || self.sort==Sort::Speed {
@@ -360,7 +424,7 @@ impl App {
                 </div>
             }
             if let Some(t)=&self.live.test{
-                <div class="test-progress" role="status"><div class="progress"><div style={format!("width:{width}%")}/></div>
+                <div class="test-progress" role="status">{progress(t.completed as f64 / t.total.max(1) as f64)}
                     <span>{lang.test_progress(t.completed,t.total,t.successful)}</span></div>
             }
             <div class="server-table">
@@ -374,7 +438,10 @@ impl App {
                         <span class="speed-column">{sort(Sort::Speed,lang.speed())}</span>
                         <span/>
                     </div>
-                    {for rows.iter().take(self.limit).map(|s|self.row(ctx,s))}
+                    <div class="server-list">
+                        {highlight}
+                        {for visible.iter().map(|s|self.row(ctx,s,switching))}
+                    </div>
                     if n>self.limit{<button class="button more" onclick={click(ctx,|a|a.limit+=125)}>{lang.show_more(n-self.limit)}</button>}
                 }else{
                     {hint(if self.favorites&&saved==0{lang.no_favorites()}else{lang.nothing_found()},if self.favorites&&saved==0{lang.favorites_hint()}else{lang.search_hint()},"search")}
@@ -385,11 +452,21 @@ impl App {
     }
 }
 
+// Never return focus to a hidden option after a file picker or modal closes.
+pub(super) fn close_import_options() {
+    if let Some(menu) = element("import-options")
+        && menu.matches(":popover-open").unwrap_or(false)
+    {
+        let _ = menu.hide_popover();
+        focus("import-trigger");
+    }
+}
+
 impl App {
-    fn row(&self, ctx: &Ctx, s: &Server) -> Html {
+    fn row(&self, ctx: &Ctx, s: &Server, switching: bool) -> Html {
         let lang = self.lang();
         let selected = self.data.selected.as_deref() == Some(&s.id);
-        let active = self.live.server.as_deref() == Some(&s.id);
+        let active = self.active_server_id() == Some(&s.id);
         let checked = self.checked.contains(&s.id);
         let name = server_name(s);
         let id = s.id.clone();
@@ -403,13 +480,18 @@ impl App {
             .map(|g| g.name.clone())
             .unwrap_or_default();
         let double_id = id.clone();
+        let untested = || {
+            html! {
+                <span class="untested" role="img" aria-label={lang.not_tested()} title={lang.not_tested()}>{"—"}</span>
+            }
+        };
         let latency = match s.latency {
             Some(n) if n >= 0 => {
                 html! {<span class="latency measured" title={if s.tested==Some(TestKind::Tcp){lang.tcp_time()}else{lang.url_through_server()}}>
                 <span class={classes!("bars",(n>120).then_some("slow"),(n>300).then_some("poor"))}><i/><i/><i/><i/></span>{lang.latency_ms(n)}</span>}
             }
             Some(_) => html! {<span class="latency error-text">{lang.no_response()}</span>},
-            _ => html! {<span class="latency dim">{"—"}</span>},
+            _ => html! {<span class="latency dim">{untested()}</span>},
         };
         html! {<div key={s.id.clone()} class={classes!("server-grid","server-row",selected.then_some("selected"),active.then_some("running"),checked.then_some("checked"))}
             onclick={Callback::from(move|e:MouseEvent|{if e.target().and_then(|t|t.dyn_into::<web_sys::Element>().ok()).is_some_and(|el|el.closest("button,input").ok().flatten().is_none()){click_row.emit(e)}})}
@@ -417,8 +499,14 @@ impl App {
             <input type="checkbox" aria-label={lang.select_server(&name)} checked={checked} onclick={click(ctx,move|a|{if !a.checked.remove(&id){a.checked.insert(id.clone());}})}/>
             <button type="button" class="server-name" aria-pressed={selected.to_string()} title={format!("{} · {}",s.name,s.host)}
                 onclick={select} ondblclick={ctx.link().callback(move|_|Msg::Open(Dialog::Server(double_id.clone())))}>
-                {mark(s)}<span>{name.clone()}</span>
-                if active{<span class="active-dot" title={lang.active_server()}/>}
+                {mark(s)}
+                <span class="server-label">
+                    <span>{name.clone()}</span>
+                    if switching && (active || selected) {
+                        <small class="server-role">{if active{lang.in_use()}else{lang.up_next()}}</small>
+                    }
+                </span>
+                if active && !switching{<span class="active-dot" title={lang.active_server()}/>}
             </button>
             <span class="group-name source-column" title={title.clone()}>{title}</span>
             <span class="method" title={protocol(s)}>{&s.protocol}
@@ -426,7 +514,11 @@ impl App {
                 if s.insecure{{icon("triangle-alert")}}
             </span>
             {latency}
-            <span class="speed-column">{s.bytes_per_s.map(|n|lang.rate(lang.bytes(n))).unwrap_or_else(||"—".into())}</span>
+            <span class="speed-column">
+                if let Some(rate)=s.bytes_per_s {{lang.rate(lang.bytes(rate))}}
+                else if s.tested==Some(TestKind::Speed) {<span class="error-text">{lang.no_response()}</span>}
+                else {{untested()}}
+            </span>
             <div class="row-actions">
                 <button type="button" class={classes!("icon-btn","star",s.favorite.then_some("fav"))}
                     title={if s.favorite{lang.unfavorite()}else{lang.favorite()}} aria-pressed={s.favorite.to_string()} aria-label={lang.favorite_name(&name)}

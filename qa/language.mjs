@@ -94,13 +94,14 @@ try{
   await port.fill(value);
   await change('ru');
   assert.equal(await page.getByLabel('Локальный порт',{exact:true}).inputValue(),value);
-  assert.equal((await state()).snapshot.settings.port,original.port);
-  assert.equal((await state()).snapshot.settings.mask_hosts,false);
+  assert.equal((await state()).snapshot.settings.port,Number(value));
+  assert.equal((await state()).snapshot.settings.mask_hosts,true);
   await change('en');
   assert.equal(await port.inputValue(),value);
   assert.equal((await state()).snapshot.settings.theme,'Wine');
-  assert(await btn('Save',page.locator('.page-head')).isEnabled());
-  await click('Cancel',page.locator('.page-head'));
+  assert.equal(await page.locator('.page-head button').count(),0);
+  await port.fill(String(original.port));
+  await port.press('Enter');
   await settingsTab('Connection');
   assert.equal(await port.inputValue(),String(original.port));
   await click('Check TUN');
@@ -112,7 +113,7 @@ try{
   await click('Open');
   await english('restore');
   await close();
-  await click('Save',page.locator('.fields').filter({hasText:'Subscriptions, servers and settings'}));
+  await click('Create backup',page.locator('.fields').filter({hasText:'Subscriptions, servers and settings'}));
   await english('backup');
   await close();
   await settingsTab('General');

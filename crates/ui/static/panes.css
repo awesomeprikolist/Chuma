@@ -29,7 +29,7 @@
 .quota-top { display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
 .progress { height:9px; background:var(--line); border-radius:20px; overflow:hidden; }
 .quota .progress { margin-top:11px; height:12px; }
-.progress>div { height:100%; background:var(--tint); border-radius:inherit; transition:width .25s ease; }
+.progress>div { height:100%; background:var(--tint); border-radius:inherit; transform-origin:left; transition:transform .25s var(--ease); }
 .fields,.rule-list,.log {padding:3px var(--inset)}
 .field-row { display:flex; align-items:center; justify-content:space-between; padding:18px 0; gap:22px; }
 .field-row+.field-row,.rule-row+.rule-row,.event+.event { border-top:1px solid var(--line); }
@@ -54,6 +54,14 @@
 .rule-desc strong { font-size:14px; font-weight:520; }
 .rule-desc:hover strong { text-decoration:underline; }
 .policy { font-size:13px; min-width:92px; }
+.appearance{padding-bottom:26px;border-bottom:1px solid var(--line2)}
+.appearance .section-title{flex-wrap:wrap;margin:0 0 19px;gap:12px}
+.appearance h3{margin:22px 0 15px}
+.save-hint{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;line-height:1.45}
+#auto-save{margin-top:4px}
+#auto-save .icon{color:var(--tint);width:15px;height:15px}
+.motion-setting{margin-top:22px}
+.motion-setting .field-row{padding-block:14px}
 .themes { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; }
 .theme-option { display:flex; flex-direction:column; gap:9px; align-items:stretch; min-width:0; text-align:left; }
 .theme-option>span { display:flex; align-items:center; gap:8px; min-width:0; color:var(--muted); padding:3px; font-size:13px; }
@@ -133,8 +141,6 @@
 .modal { color:var(--color); background:var(--surface); width:508px; padding:0; max-width:calc(100vw - 28px);
     border:1px solid var(--line); border-radius:30px; box-shadow:0 24px 80px #0005; overflow:auto; max-height:calc(100vh - 58px); overscroll-behavior:contain; }
 .modal.wide { width:658px; }
-.modal[open] { animation:enter .24s var(--ease) }
-.modal::backdrop { background:#000b; backdrop-filter:blur(6px); }
 .modal-head { padding:20px 19px 0 25px; display:flex; justify-content:space-between; align-items:center; gap:16px; }
 .modal-head h2 {flex:1;font-size:23px;font-weight:620;overflow-wrap:anywhere}
 .modal-body { padding:19px 25px 24px; }

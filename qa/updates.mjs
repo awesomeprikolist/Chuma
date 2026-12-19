@@ -69,10 +69,7 @@ try {
   assert.equal(await page.evaluate(()=>window.__installs),0);
   await page.getByRole('switch',{name:'Скрывать адреса'}).click();
   await btn('Обновить').click();
-  assert(await btn('Обновить сейчас',modal).isDisabled());
-  await page.keyboard.press('Escape');
-  await btn('Отменить',page.locator('.page-head')).click();
-  await btn('Обновить').click();
+  assert(await btn('Обновить сейчас',modal).isEnabled());
   await shot('update-preview');
   await shot('update-small',320,640);
   await page.setViewportSize({width:1180,height:780});
@@ -84,7 +81,7 @@ try {
   await modal.getByRole('alert').getByText('Подпись не подтверждена.').waitFor();
   await btn('Позже',modal).click();
   assert.equal(await page.evaluate(()=>window.__installs),1);
-  // A manual check must show the result even when a draft prevents installation.
+  // An automatically saved toggle should not block an update or start one.
   await page.reload();
   await nav('Настройки');
   await page.getByText('Установлена последняя версия.').waitFor();
@@ -100,13 +97,11 @@ try {
   });
   const draftPosition=await checkAtBottom('Check for updates');
   await modal.getByRole('heading',{name:'Chuma 1.2.4 is available'}).waitFor();
-  await modal.getByText('Save or discard your changes before installing.').waitFor();
-  assert(await btn('Update now',modal).isDisabled());
-  await shot('update-manual-draft-en');
+  assert(await btn('Update now',modal).isEnabled());
+  await shot('update-manual-autosaved-en');
   await page.keyboard.press('Escape');
   await checkReturnPosition(draftPosition,'Update');
   assert.equal(await mask.getAttribute('aria-checked'),draft);
-  await btn('Cancel',page.locator('.page-head')).click();
   await btn('Update',row).click();
   assert(await btn('Update now',modal).isEnabled());
   await btn('Later',modal).click();
@@ -179,12 +174,14 @@ try {
   await offer('Chuma 1.2.6 is available');
   await btn('Later',modal).click();
   await nav('Settings');
-  await page.getByRole('switch',{name:'Hide addresses'}).click();
+  await btn('Connection',page.locator('.page-tabs')).click();
+  const port=page.getByLabel('Local port',{exact:true});
+  await port.fill('2190');
   await page.evaluate(()=>{window.__version='1.2.7';window.__periodic()});
-  await page.getByText('Version 1.2.7 is available.').waitFor();
+  await page.waitForFunction(()=>window.__autoCheck===5);
   await page.waitForTimeout(1150);
   assert.equal(await modal.count(),0,'never restart over a draft');
-  await btn('Cancel',page.locator('.page-head')).click();
+  await port.blur();
   await offer('Chuma 1.2.7 is available');
   await btn('Later',modal).click();
   assert.equal(await page.evaluate(()=>window.__installs),0);

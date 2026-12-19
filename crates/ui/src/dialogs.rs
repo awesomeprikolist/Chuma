@@ -1,7 +1,25 @@
 use super::*;
 mod manual;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum ImportTab {
+    Subscription,
+    Configuration,
+    Manual,
+}
+
 impl App {
+    pub(super) fn set_import_tab(&mut self, tab: ImportTab) {
+        self.form.import.remote = tab == ImportTab::Subscription;
+        self.form.manual = tab == ImportTab::Manual;
+        self.error.clear();
+        if self.form.manual && self.form.method.is_empty() {
+            self.form.method = "vless".into();
+            self.form.port = "443".into();
+            self.form.tls = true;
+        }
+    }
+
     pub(super) fn modal(&self, ctx: &Ctx) -> Html {
         let lang = self.lang();
         let d = &self.dialog;
@@ -198,12 +216,16 @@ impl App {
         let lang = self.lang();
         let f = &self.form;
         let i = &f.import;
-        let tab = |num: u8, name: &'static str| {
-            html! {<button type="button" class={classes!("tab",(if i.remote{0}else if f.manual{2}else{1}==num).then_some("current"))}
-            onclick={click(ctx,move|a|{
-                a.form.import.remote=num==0;a.form.manual=num==2;a.error.clear();
-                if num==2&&a.form.method.is_empty(){a.form.method="vless".into();a.form.port="443".into();a.form.tls=true;}
-            })}>{name}</button>}
+        let current = if i.remote {
+            ImportTab::Subscription
+        } else if f.manual {
+            ImportTab::Manual
+        } else {
+            ImportTab::Configuration
+        };
+        let tab = |mode: ImportTab, name: &'static str| {
+            html! {<button type="button" class={classes!("tab",(current==mode).then_some("current"))}
+            aria-pressed={(current==mode).to_string()} onclick={click(ctx,move|a|a.set_import_tab(mode))}>{name}</button>}
         };
         let draft = i.clone();
         let data = if f.manual {
@@ -227,7 +249,9 @@ impl App {
         html! {<form class="stack" {onsubmit}>
             if i.source.is_none(){
                 <div class="tabs dialog-tabs">
-                    {tab(0,lang.subscription())}{tab(1,lang.configuration())}{tab(2,lang.manual_entry())}
+                    {tab(ImportTab::Subscription,lang.subscription())}
+                    {tab(ImportTab::Configuration,lang.configuration())}
+                    {tab(ImportTab::Manual,lang.manual_entry())}
                 </div>
             }else{
                 <p class="lead">{lang.replace_link_hint(&i.name)}</p>

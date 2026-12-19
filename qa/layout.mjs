@@ -8,6 +8,11 @@ const widths=[320,360,390,519,521,580,630,699,701,740,768,780,781,800,860,898,89
 let tested=0;
 try{
   const examine=async (label, sizes=widths)=>{
+    // Page entry briefly translates content beyond the clipped workspace.
+    // Wait for that transition before measuring the settled layout.
+    await page.evaluate(()=>Promise.allSettled(document.getAnimations()
+      .filter(a=>a.transitionProperty==='transform' && a.effect.target.matches('.content,.page-head,.settings-bar,.settings-pane'))
+      .map(a=>a.finished)));
     for(const width of sizes){
       await page.setViewportSize({width,height:width<701?844:width<=920?560:780});
       await page.evaluate(()=>document.fonts.ready);

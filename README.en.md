@@ -27,7 +27,9 @@ Existing profiles from 0.1.3 keep Russian. A new profile uses the language selec
 
 **Settings → Connection → Check TUN** checks privileges, port availability and the core configuration without creating an adapter. **Connected** means a test request through the selected server succeeded. Individual apps may take different routes.
 
-Use **Sources** to manage subscriptions, refresh intervals and provider-reported quotas. **Ctrl + I** opens the advanced import dialog. Exported configurations and QR codes can contain credentials.
+Click **Paste** above the server list to add a subscription from the clipboard. In a narrow window, **Add** opens a menu with subscription, configuration, manual entry, file and QR code options. **Ctrl + I** opens the import dialog directly. Use **Sources** to manage subscriptions, refresh intervals and provider-reported quotas. Exported configurations and QR codes can contain credentials.
+
+If you select another server while connected, **Current** marks the active connection and **Next** marks the server that will be selected after you disconnect. The number on **Test** counts checked servers. If none are checked, it counts every server matching the current filters, including those beyond the visible rows.
 
 ## Route traffic
 
@@ -47,6 +49,10 @@ Switching the default applies immediately to new connections in a saved profile.
 ## App icon
 
 Choose one of eight swan icons in **Settings → General → App icon**. Chuma applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, a white swan on a black background. Chuma preserves custom icons you set in a shortcut’s properties.
+
+Switches and menus on all Settings tabs take effect immediately. Press Enter or leave the field to apply the port, MTU, DNS server or test URL. If a value is invalid, Chuma explains the problem and restores the previous value.
+
+Chuma enables animations by default regardless of your Windows settings. To disable them, go to **Settings → General** and turn off **Smooth transitions** below the app icons. Chuma saves your choice immediately. Keyboard shortcuts still take effect instantly.
 
 ## Get updates
 

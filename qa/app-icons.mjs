@@ -54,13 +54,13 @@ try {
     assert.deepEqual(await settings(), {...before,app_icon:name});
     assert.equal(await flag.getAttribute('aria-checked'),'true');
   }
-  await page.locator('.page-head').getByRole('button',{name:'Отменить'}).click();
+  assert.equal((await settings()).mask_hosts,true);
   await check('Plum');
   await page.locator('.page-tabs').getByText('Подключение').click();
   await page.getByRole('button',{name:'По умолчанию',exact:true}).click();
   await page.locator('.page-tabs').getByText('Основные').click();
   await check('Plum');
-  assert(await page.locator('.page-head').getByRole('button',{name:'Сохранить'}).isDisabled());
+  assert.equal(await page.locator('.page-head button').count(),0);
   await page.locator('.theme-option.sample-light').click();
   await page.waitForSelector('.shell.light');
   await page.locator('#ui-language').selectOption('en');

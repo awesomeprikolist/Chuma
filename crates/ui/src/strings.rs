@@ -187,6 +187,7 @@ pub(super) trait Labels: Copy {
         connection_mode: "Режим подключения" => "Connection mode";
         adding_servers: "Добавляем серверы…" => "Adding servers…";
         subscription_or_server: "Ссылка на подписку или сервер" => "Subscription or server link";
+        provider_link_hint: "Вставьте ссылку от вашего VPN-провайдера." => "Paste the link from your VPN provider.";
         add: "Добавить" => "Add";
         clipboard_import: "Из буфера обмена" => "From clipboard";
         clipboard_hint: "Добавить подписку или серверы · Ctrl+V" => "Add subscription or servers · Ctrl+V";
@@ -211,6 +212,8 @@ pub(super) trait Labels: Copy {
         sources_hint: "Источники и группы серверов" => "Sources and server groups";
         stop: "Стоп" => "Stop";
         paste_hint: "Добавить из буфера обмена · Ctrl+V" => "Add from clipboard · Ctrl+V";
+        import_methods: "Способы импорта" => "Import options";
+        qr_file: "QR-код из файла" => "QR code from file";
         deselect: "Снять выделение" => "Deselect all";
         by_speed: "По скорости" => "By speed";
         select_all: "Выбрать все" => "Select all";
@@ -222,6 +225,9 @@ pub(super) trait Labels: Copy {
         tcp_time: "Время соединения TCP" => "TCP connection time";
         url_through_server: "Проверка URL через сервер" => "URL test through this server";
         active_server: "Активный сервер" => "Active server";
+        in_use: "Сейчас" => "Current";
+        up_next: "Следующий" => "Next";
+        not_tested: "Ещё не проверяли" => "Not tested yet";
         unfavorite: "Убрать из избранного" => "Remove from favorites";
         favorite: "В избранное" => "Add to favorites";
         server_actions: "Действия с сервером" => "Server actions";
@@ -232,7 +238,6 @@ pub(super) trait Labels: Copy {
         traffic: "Трафик" => "Traffic";
         log: "Журнал" => "Log";
         settings: "Настройки" => "Settings";
-        settings_saved: "Настройки сохранены." => "Settings saved.";
         update_available: "Доступно обновление" => "Update available";
         minimize: "Свернуть" => "Minimize";
         maximize: "Развернуть или восстановить" => "Maximize or restore";
@@ -248,7 +253,7 @@ pub(super) trait Labels: Copy {
         disconnect_notice: "После проверки подписи Chuma отключится от сервера для установки обновления." => "Once the signature is verified, Chuma will disconnect from the server to install the update.";
         disconnect_and_update: "Отключиться и обновить" => "Disconnect and update";
         wait_for_tests: "Дождитесь окончания проверок и обновления подписок." => "Wait for tests and subscription updates to finish.";
-        save_before_update: "Сохраните или отмените незавершённые изменения перед установкой." => "Save or discard your changes before installing.";
+        finish_setting: "Завершите ввод перед установкой." => "Finish editing the field before installing.";
         save_routes_before_update: "Сначала сохраните или отмените изменения в разделе «Маршруты»." => "Save or discard your changes in Routes before installing.";
         complete_import_before_update: "Сначала добавьте ссылку или очистите поле в разделе «Подключение»." => "Add the link or clear the input on the Connection screen before installing.";
         up_to_date: "Установлена последняя версия." => "You’re up to date.";
@@ -317,7 +322,9 @@ pub(super) trait Labels: Copy {
         // Settings
         general: "Основные" => "General";
         advanced: "Дополнительно" => "Advanced";
-        theme: "Тема оформления" => "Appearance";
+        appearance_language: "Внешний вид и язык" => "Appearance and language";
+        saves_automatically: "Сохраняется автоматически" => "Saved automatically";
+        theme: "Тема оформления" => "Theme";
         dark: "Тёмная" => "Dark";
         light: "Светлая" => "Light";
         wine: "Бордовая" => "Burgundy";
@@ -329,12 +336,12 @@ pub(super) trait Labels: Copy {
         close_to_tray: "Сворачивать в трей при закрытии" => "Minimize to tray on close";
         close_to_tray_hint: "Для полного выхода используйте меню значка Chuma." => "To quit Chuma, use the tray icon menu.";
         smooth_transitions: "Плавные переходы" => "Smooth transitions";
-        motion_hint: "Учитывают системные настройки анимации." => "Respects system animation preferences.";
+        motion_hint: "Анимации в Chuma работают независимо от настроек Windows." => "Animations in Chuma are independent of Windows settings.";
         hide_addresses: "Скрывать адреса" => "Hide addresses";
         hide_addresses_hint: "Маскировать адреса серверов и источников в списках." => "Mask server and source addresses in lists.";
         disconnect_for_network: "Отключитесь, чтобы изменить сетевые параметры." => "Disconnect to change network settings.";
         proxy_vpn: "Прокси и VPN" => "Proxy and VPN";
-        reset_network_hint: "Вернуть исходные параметры сети и проверок. Изменения применятся после сохранения." => "Restore the default network and test settings. Save to apply changes.";
+        reset_network_hint: "Сразу восстановить исходные параметры сети и проверок." => "Restore the default network and test settings immediately.";
         local_port: "Локальный порт" => "Local port";
         local_port_hint: "HTTP и SOCKS5 на 127.0.0.1" => "HTTP and SOCKS5 on 127.0.0.1";
         first_hop: "Первый сервер цепочки" => "First hop";

@@ -70,29 +70,27 @@
   background:linear-gradient(118deg,#fff4ea10,transparent 41%,#ffe7da0c),color-mix(in srgb,var(--surface) 64%,transparent);
   box-shadow:0 6px 21px -10px #0008,inset 0 1px 2px #fff2, inset 0 -1px 1px #fff1;
 }
-.nav:hover:not(.active),.tab:hover:not(.current){background:var(--soft)}
-/* Only the translucent plate deforms. Text and icons keep their positions. */
-.dock nav{--approach:-8%}
-.dock nav.backwards{--approach:8%}
-.dock .nav.active{
-  isolation:isolate;background:transparent;box-shadow:none;
-  transition:transform .19s var(--ease);
+@media(hover:hover) and (pointer:fine){
+  .nav:hover:not(.active),.tab:hover:not(.current){background:var(--soft);color:var(--color)}
 }
-.nav.active::before,.tabs .tab.current::before{
-  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+/* The labels share the same grid on both sides of the moving edge.
+   The clip can reverse in flight without measuring text or moving the buttons. */
+.nav-highlight,.tab-highlight,.tab::before{
+  position:absolute;pointer-events:none;border-radius:inherit;
   background:linear-gradient(154deg,#ffffff1a,transparent 58%,#5e423a0d),var(--color);
-  box-shadow:inset 0 1px 2px #fff5,0 1px 3px #11080524;z-index:-1;
-  animation:plate .34s cubic-bezier(.15,.83,.3,1);
 }
-.tabs .tab.current{isolation:isolate;background:transparent;box-shadow:none;transition:transform .19s var(--ease)}
-.tabs .tab.current::before{animation:segment .22s var(--ease)}
-@keyframes plate{
-  from{transform:translateX(var(--approach)) scale(1.11,.88)}
-  60%{transform:translateX(calc(var(--approach) * -.14)) scale(.99,1.025)}
-  to{transform:none}
+.nav-highlight{
+  inset:5px;color:var(--bg);
+  clip-path:inset(0 calc(80% - var(--index) * 20%) 0 calc(var(--index) * 20%) round 99px);
+  transition:clip-path .29s var(--glide),background-color .24s,color .24s;
 }
-@keyframes segment{from{transform:scale(.94,.9)}}
-.nav.active .icon{stroke-width:1.9}
+.tab{isolation:isolate;transition:color .16s var(--ease),background-color .16s}
+.tab::before{
+  content:"";inset:0;z-index:-1;opacity:0;transform:scale(.94,.9);
+  box-shadow:inset 0 1px 2px #fff5,0 1px 3px #11080524;
+  transition:transform .16s var(--ease),opacity .125s var(--ease);
+}
+.tab.current::before{opacity:1;transform:none;transition-duration:.2s,.16s}
 .shell.connect:not(.first-run) .body{
   background:radial-gradient(ellipse 52% 67% at 50% 52%,var(--tinted),transparent 90%);
 }
@@ -101,16 +99,16 @@
 }
 .dial-face line{transition:stroke .35s,stroke-width .35s}
 .rule-row .rule-desc small,.app-choice span{font-variant-numeric:tabular-nums}
-.button.primary,.tools .button.bright,.button.secondary,.picker,.icon-btn.outline,.action-grid .button,.switch{
+.button.primary,.button.secondary,.picker,.icon-btn.outline,.action-grid .button,.switch{
   background-image:linear-gradient(to bottom,#fff9ee0e,transparent 80%);
   box-shadow:var(--rim);
   border-color:var(--line);
 }
-.button.primary,.tools .button.bright,.switch.on{
+.button.primary,.switch.on{
   background-image:linear-gradient(158deg,#e06c8829,transparent 57%,#2a071821);
   box-shadow:inset 0 1px 1px #ffdbd64a,inset 0 -1px 1px #36061580,0 3px 12px -6px #3507187d;
 }
-.button.primary:not(:disabled):hover,.tools .button.bright:not(:disabled):hover{
+.button.primary:not(:disabled):hover{
   background-color:var(--accent-hover);box-shadow:inset 0 1px 2px #ffdbd655,0 4px 16px -6px #78152866;
 }
 .button.secondary,.picker,.icon-btn.outline{
@@ -125,7 +123,17 @@
   border-color:var(--line);box-shadow:inset 0 1px 3px #06010515,0 1px 1px #ffffff0f;
 }
 .tabs{box-shadow:inset 0 0 0 1px var(--line)}
-.page-tabs{background:color-mix(in srgb,var(--alt) 84%,transparent)}
+.page-tabs,.tab-highlight{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+.page-tabs{position:relative;background:color-mix(in srgb,var(--alt) 84%,transparent);font-size:13px;font-weight:570}
+.page-tabs .tab{font-size:inherit;color:var(--muted)}
+.page-tabs .tab::before{display:none}
+.tab-highlight{
+  inset:4px;color:var(--bg);line-height:1.24;
+  clip-path:inset(0 calc((2 - var(--index)) * (100% + 3px) / 3) 0 calc(var(--index) * (100% + 3px) / 3) round 99px);
+  transition:clip-path .26s var(--glide),background-color .24s,color .24s;
+}
+.tab-highlight span{display:grid;place-items:center}
+.tab-highlight span::before{content:attr(data-label)}
 .input:hover:not(:focus):not(:disabled),.input-icon:hover:not(:focus-within){border-color:var(--line2)}
 .input:focus,.input-icon:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--tinted)}
 select.input{
@@ -172,23 +180,66 @@ select.input:enabled:hover{background-color:var(--hover)}
   border:1px solid var(--line2);
   box-shadow:inset 0 1px 3px #fff2,0 24px 80px #0005;
 }
-.modal::backdrop{background:color-mix(in srgb,var(--bg) 42%,#19121133);backdrop-filter:blur(7px) saturate(.72)}
-.modal[open]{animation:open-sheet .24s var(--ease)}
-@keyframes open-sheet{from{opacity:0;transform:translateY(9px) scale(.98)}}
+.modal::backdrop{background:transparent}
+/* Keep the scrim independent of the dialog. Closing clears sensitive fields
+   and restores focus immediately, while the background comes back into view. */
+.shell::after{
+  content:"";position:absolute;inset:0;z-index:15;pointer-events:none;
+  background:color-mix(in srgb,var(--bg) 42%,#19121133);backdrop-filter:blur(7px) saturate(.72);
+  opacity:0;visibility:hidden;transition:opacity .16s var(--ease),visibility 0s .16s;
+}
+.shell:has(>dialog[open])::after{opacity:1;visibility:visible;transition:opacity .2s var(--ease)}
+.modal[open]{transition:opacity .22s var(--ease),transform .32s var(--ease)}
 .modal .group-card{background-color:color-mix(in srgb,var(--alt) 74%,transparent);padding:19px;border-radius:22px}
 .toast{
   position:fixed;background-color:color-mix(in srgb,var(--alt) 84%,transparent);
-  animation:show-toast .25s var(--ease);
+  transition:opacity .2s var(--ease),transform .25s var(--ease);
 }
-@keyframes show-toast{from{opacity:0;translate:0 12px}}
+.toast.leaving{opacity:0;transform:translate(-50%,12px);transition-duration:.16s;pointer-events:none}
+
+/* Yew keys change only when the page, settings tab or selected server changes.
+   Polling, timers and list filtering must never replay these transitions. */
+#workspace{--entry-offset:24px}
+#workspace.back{--entry-offset:-24px}
+.shell:not(.settings) .content,.settings .page-head,.settings-bar,.settings-pane{
+  transition:opacity .21s var(--ease),transform .29s var(--ease);
+}
+.settings-pane{--entry-offset:18px}
+.settings-pane[data-back="true"]{--entry-offset:-18px}
+.live-capsule,.selection,.test-progress,.lan-setting,.info-line,.hero-meta{
+  transition:opacity .16s var(--ease),transform .2s var(--ease);
+}
+.hero h2 span,.status>.icon,.app-icon-check,.theme-option>span .icon:nth-of-type(2){
+  transition:opacity .18s var(--ease),transform .26s var(--ease);
+}
+.shell,.titlebar,.dock,.dock nav,.surface,.tabs{transition:background-color .24s,color .24s}
+.frontispiece,.welcome .fresco{
+  transition:opacity .32s var(--ease),transform .46s var(--ease);
+}
+.app-icon-preview,.theme-sample{transition:transform .23s var(--ease),border-color .18s}
+@media(hover:hover) and (pointer:fine){
+  .shell:not(.no-motion) .app-icon-option:hover .app-icon-preview,
+  .shell:not(.no-motion) .theme-option:hover .theme-sample{transform:translateY(-3px)}
+}
+@starting-style{
+  .modal[open]{opacity:0;transform:translateY(18px) scale(.95)}
+  .toast{opacity:0;transform:translate(-50%,12px)}
+  .shell:not(.settings,.first-run) .content,.settings .page-head,.settings-bar,.settings-pane{
+    opacity:.32;transform:translateX(var(--entry-offset));
+  }
+  .welcome .fresco{opacity:.3;transform:scale(1.035)}
+  .frontispiece{opacity:.3;transform:translateY(22px) scale(.965)}
+  .live-capsule,.selection,.test-progress,.lan-setting,.info-line,.hero-meta{opacity:0;transform:translateY(7px)}
+  .hero h2 span{opacity:0;transform:translateY(12px)}
+  .status>.icon,.app-icon-check,.theme-option>span .icon:nth-of-type(2){opacity:0;transform:scale(.7)}
+}
 .tun-result{margin:13px 0}
-.no-motion *,.no-motion *::after,.no-motion *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
-.no-motion select::picker(select),.no-motion select::picker-icon{transition:none!important}
-@media(prefers-reduced-motion:reduce){
-  select::picker(select),select::picker-icon{transition:none!important}
-}
+:root[data-keyboard] *,:root[data-keyboard] *::after,:root[data-keyboard] *::before{transition:none!important}
+.no-motion,.no-motion::after,.no-motion *,.no-motion *::after,.no-motion *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+:is([data-keyboard],.no-motion) select::picker(select),:is([data-keyboard],.no-motion) select::picker-icon{transition:none!important}
 @media(forced-colors:active){
   .frontispiece,.surface,.dock nav,.modal,.toast{background:Canvas;border:1px solid CanvasText;backdrop-filter:none}
   .button,.picker,.tab,.nav,.switch,.app-choice,select.input{border:1px solid ButtonText}
+  .nav-highlight,.tab-highlight,.tab::before{display:none}
   .dock .nav.active,.tabs .tab.current,.switch.on,.app-choice.added{background:Highlight;color:HighlightText}
 }

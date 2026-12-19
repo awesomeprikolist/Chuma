@@ -97,12 +97,13 @@ enum Dialog {
     ConfirmRestore,
     Release,
 }
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 enum Choice {
     Language(Language),
     Theme(Theme),
     AppIcon(AppIcon),
     Route(Policy),
+    Setting(std::rc::Rc<dyn Fn(&mut Settings)>),
 }
 #[derive(Clone)]
 enum After {
@@ -114,7 +115,6 @@ enum After {
     Imported,
     ServerText(String, ExportKind),
     Backup,
-    Settings,
     Routes,
     Updated,
     TunCheck(Box<Settings>),
@@ -169,7 +169,8 @@ struct Form {
 struct Toast {
     text: String,
     error: bool,
-    _timeout: Timeout,
+    leaving: bool,
+    timeout: Timeout,
 }
 #[derive(Default)]
 struct App {
@@ -180,9 +181,10 @@ struct App {
     ready: bool,
     polling: bool,
     stale_poll: bool,
-    next_pick: Option<Choice>,
+    picks: VecDeque<Choice>,
     page: Page,
-    backwards: bool,
+    back_navigation: bool,
+    previous_selection: Option<String>,
     dialog: Dialog,
     form: Form,
     dialog_ref: NodeRef,
@@ -204,10 +206,9 @@ struct App {
     link: String,
     log_filter: String,
     log_level: String,
-    settings: Settings,
+    editing: Option<(settings::Field, String)>,
     tab: Tab,
-    port: String,
-    mtu: String,
+    back_tab: bool,
     tun_check: Option<(Settings, String)>,
     routing: Routing,
     route_dirty: bool,
@@ -234,12 +235,14 @@ enum Msg {
     Copy(String),
     Paste,
     Toast(String, bool),
+    DismissToast,
     ClearToast,
     FocusSearch,
     KeyConnect,
     LoadApps(bool),
     SetRuleKind(RuleKind),
     Pick(Choice),
+    FinishField,
     Release(releases::Action),
     ApplyRoutes,
 }
@@ -249,7 +252,6 @@ impl App {
     }
     fn sync_app_icon(&mut self, icon: AppIcon) {
         self.data.settings.app_icon = icon;
-        self.settings.app_icon = icon;
         if let Some(link) = doc().get_element_by_id("app-icon") {
             let _ = link.set_attribute("href", icon.asset());
         }
@@ -262,7 +264,6 @@ impl App {
             self.error.clear();
         }
         self.data.settings.language = language;
-        self.settings.language = language;
         if let Some(root) = doc().document_element() {
             let _ = root.set_attribute("lang", language.code());
         }
@@ -275,8 +276,9 @@ impl App {
         self.notice = Some(Toast {
             text,
             error,
-            _timeout: Timeout::new(if error { 6500 } else { 3100 }, move || {
-                link.send_message(Msg::ClearToast)
+            leaving: false,
+            timeout: Timeout::new(if error { 6500 } else { 3100 }, move || {
+                link.send_message(Msg::DismissToast)
             }),
         });
     }
@@ -288,15 +290,12 @@ impl App {
         }
     }
     fn go(&mut self, page: Page) {
+        self.back_navigation = page < self.page;
         if self.page != page && self.notice.as_ref().is_some_and(|notice| !notice.error) {
             self.notice = None;
         }
-        self.backwards = page < self.page;
         self.page = page;
         if page == Page::Settings {
-            self.settings = self.data.settings.clone();
-            self.port = self.settings.port.to_string();
-            self.mtu = self.settings.mtu.to_string();
             self.tun_check = None;
         }
         if page == Page::Routes && !self.route_dirty {
@@ -308,6 +307,7 @@ impl App {
     }
     fn open(&mut self, d: Dialog) {
         if self.dialog == Dialog::None {
+            home::close_import_options();
             self.focus_back = doc().active_element().and_then(|e| e.dyn_into().ok());
         }
         self.error.clear();
@@ -370,13 +370,12 @@ impl App {
         self.focus_return = true;
     }
     fn response(&mut self, ctx: &Ctx, after: After, result: Result<Reply, String>) {
-        let lang = self.lang();
         if matches!(after, After::Updated) {
             self.updating = false
         } else {
             self.pending = false;
-            if let Some(choice) = self.next_pick.take() {
-                ctx.link().send_message(Msg::Pick(choice));
+            if matches!(after, After::Picked(_)) {
+                self.picks.pop_front();
             }
         }
         let reply = match result {
@@ -402,7 +401,10 @@ impl App {
                     Choice::AppIcon(icon) => self.sync_app_icon(icon),
                     Choice::Theme(theme) => {
                         self.data.settings.theme = theme;
-                        self.settings.theme = theme;
+                    }
+                    Choice::Setting(change) => {
+                        change(&mut self.data.settings);
+                        self.table.take();
                     }
                     Choice::Route(policy) => {
                         if let Some(active) = self.data.routing.active_mut() {
@@ -477,11 +479,6 @@ impl App {
                 if matches!(after, After::Routes) {
                     self.route_dirty = false;
                 }
-                if matches!(after, After::Settings) {
-                    self.settings.port = self.port.parse().unwrap_or(self.settings.port);
-                    self.settings.mtu = self.mtu.parse().unwrap_or(self.settings.mtu);
-                    self.notify(ctx, lang.settings_saved().into(), false)
-                }
                 if matches!(after, After::Test) {
                     self.checked.clear()
                 }
@@ -532,6 +529,13 @@ impl App {
 }
 
 fn listen_keys(ctx: &Ctx) -> Vec<EventListener> {
+    // Keep keyboard navigation and shortcuts immediate, including when a
+    // command opens a dialog and moves focus to a text field.
+    let pointer = EventListener::new(&win(), "pointerdown", |_| {
+        if let Some(root) = doc().document_element() {
+            let _ = root.remove_attribute("data-keyboard");
+        }
+    });
     let link = ctx.link().clone();
     let key = EventListener::new_with_options(
         &win(),
@@ -541,6 +545,12 @@ fn listen_keys(ctx: &Ctx) -> Vec<EventListener> {
             let Some(e) = event.dyn_ref::<KeyboardEvent>() else {
                 return;
             };
+            if !e.repeat()
+                && let Some(root) = doc().document_element()
+                && !root.has_attribute("data-keyboard")
+            {
+                let _ = root.set_attribute("data-keyboard", "");
+            }
             if doc()
                 .query_selector("dialog[open]")
                 .ok()
@@ -626,7 +636,7 @@ fn listen_keys(ctx: &Ctx) -> Vec<EventListener> {
             link.send_message(Msg::Poll)
         }
     });
-    vec![key, paste, visibility]
+    vec![key, pointer, paste, visibility]
 }
 
 impl Component for App {
@@ -661,42 +671,9 @@ impl Component for App {
             Msg::Release(action) => return self.release_action(ctx, action),
             Msg::LoadApps(browse) => self.load_apps(ctx, browse),
             Msg::Pick(choice) => {
-                if self.pending {
-                    self.next_pick = Some(choice);
-                    return false;
-                }
-                let request = match choice {
-                    Choice::Language(language) if self.lang() != language => {
-                        Request::SetLanguage(language)
-                    }
-                    Choice::Theme(theme) if self.data.settings.theme != theme => {
-                        Request::SetTheme(theme)
-                    }
-                    Choice::AppIcon(icon) if self.data.settings.app_icon != icon => {
-                        Request::SetAppIcon(icon)
-                    }
-                    Choice::Route(policy) => {
-                        let Some(active) = self.routing.active() else {
-                            return false;
-                        };
-                        if active.fallback == policy {
-                            return false;
-                        }
-                        // A user already editing rules can browse both draft
-                        // lists without accidentally applying an unfinished edit.
-                        if self.route_dirty {
-                            self.route_edit(|r| r.select_default(policy));
-                            return true;
-                        }
-                        Request::SetRouteMode {
-                            profile: active.id.clone(),
-                            policy,
-                        }
-                    }
-                    _ => return false,
-                };
-                link.send_message(Msg::Send(request, After::Picked(choice)));
-                return false;
+                self.finish_field(ctx);
+                self.picks.push_back(choice);
+                self.flush_picks(ctx);
             }
             Msg::ApplyRoutes => {
                 if self.pending || self.live.busy() || !self.route_dirty {
@@ -726,7 +703,11 @@ impl Component for App {
                     }
                 }
             }
-            Msg::Go(page) => self.go(page),
+            Msg::Go(page) => {
+                self.finish_field(ctx);
+                self.go(page);
+            }
+            Msg::FinishField => self.finish_field(ctx),
             Msg::Open(d) => self.open(d),
             Msg::Close => {
                 if !self.pending {
@@ -734,6 +715,7 @@ impl Component for App {
                 }
             }
             Msg::FocusSearch => {
+                self.finish_field(ctx);
                 self.go(Page::Home);
                 Timeout::new(30, || {
                     if element("search").is_some() {
@@ -783,9 +765,6 @@ impl Component for App {
                             if !self.ready || self.lang() != s.settings.language {
                                 self.sync_language(s.settings.language);
                             }
-                            if !self.ready || self.page != Page::Settings {
-                                self.settings = s.settings.clone();
-                            }
                             if self.route_dirty && self.routing == s.routing {
                                 self.route_dirty = false;
                             }
@@ -794,6 +773,9 @@ impl Component for App {
                             }
                             if !self.group.is_empty() && s.source(&self.group).is_none() {
                                 self.group.clear()
+                            }
+                            if self.data.selected != s.selected && self.page == Page::Home {
+                                self.previous_selection = self.data.selected.take();
                             }
                             self.data = *s;
                             self.table.take();
@@ -850,20 +832,26 @@ impl Component for App {
                 {
                     self.form.import = draft.clone();
                 }
-                let quiet = matches!(after, After::Picked(_));
                 spawn_local(async move {
                     link.send_message(Msg::Response(after, bridge::call(req).await))
                 });
-                if quiet {
-                    return false;
-                }
             }
-            Msg::Response(after, res) => self.response(ctx, after, res),
+            Msg::Response(after, res) => {
+                self.response(ctx, after, res);
+                self.flush_picks(ctx);
+            }
             Msg::Toast(text, error) => {
                 if error {
                     self.failure(ctx, text)
                 } else {
                     self.notify(ctx, text, false)
+                }
+            }
+            Msg::DismissToast => {
+                if let Some(notice) = &mut self.notice {
+                    // Replacement notices drop this timer, even during the exit.
+                    notice.leaving = true;
+                    notice.timeout = Timeout::new(180, move || link.send_message(Msg::ClearToast));
                 }
             }
             Msg::ClearToast => self.notice = None,
@@ -939,6 +927,7 @@ impl Component for App {
         true
     }
     fn rendered(&mut self, ctx: &Ctx, _: bool) {
+        self.previous_selection = None;
         if self.modal_changed {
             self.modal_changed = false;
             if matches!(self.dialog, Dialog::Rule(_))
@@ -980,15 +969,10 @@ impl Component for App {
                 if !self.error.is_empty(){<p>{strings::feedback(lang, &self.error).to_owned()}</p>}else{{spin()}}
             </div>};
         }
-        let nav = |p: Page| {
-            html! {
-                <button type="button" class={classes!("nav", (self.page==p).then_some("active"))} aria-current={if self.page==p{"page"}else{"false"}}
-                title={p.name(lang)} aria-label={p.name(lang)} onclick={ctx.link().callback(move|_|Msg::Go(p))}>
-                    {icon(p.icon())}<span class="nav-name">{p.name(lang)}</span>
-                    if p==Page::Routes&&self.route_dirty{<span class="dot changed"/>}
-                    if p==Page::Settings&&self.releases.available.is_some(){<span class="dot changed" title={lang.update_available()}/>}
-                </button>
-            }
+        let nav_label = |p: Page| {
+            html! {<>
+                {icon(p.icon())}<span class="nav-name">{p.name(lang)}</span>
+            </>}
         };
         let file = |backup: bool| {
             ctx.link().batch_callback(move |e: Event| {
@@ -1030,21 +1014,23 @@ impl Component for App {
                     onclick={Callback::from(move|_|bridge::window_command(op))}>{icon(ico)}</button>
             }
         };
+        let preferences = self.preferences();
         let page = match self.page {
             Page::Home => self.home(ctx),
             Page::Routes => self.routes(ctx),
-            Page::Settings => self.settings_page(ctx),
+            Page::Settings => self.settings_page(ctx, &preferences),
             Page::Traffic => self.traffic(ctx),
             Page::Journal => self.journal(ctx),
         };
         let empty = self.page == Page::Home && self.data.servers.is_empty();
-        html! {<div class={classes!("shell",self.theme(),self.page.slug(),empty.then_some("first-run"),(!(if self.page==Page::Settings {self.settings.motion}else{self.data.settings.motion})).then_some("no-motion"))} {ondragover} {ondragleave} {ondrop}>
+        html! {<div class={classes!("shell",self.theme(),self.page.slug(),empty.then_some("first-run"),(!preferences.motion).then_some("no-motion"))} {ondragover} {ondragleave} {ondrop}>
             <div class="titlebar" data-tauri-drag-region="true">
                 <div class="win-controls">{winbtn("minimize","minus",lang.minimize())}{winbtn("toggleMaximize","square",lang.maximize())}{winbtn("close","x",lang.close())}</div>
             </div>
             <div class="body">
-                <section id="workspace" tabindex="-1" aria-label={self.page.name(lang)}>
-                <div class="content" key={self.page.slug()}>
+                <section id="workspace" tabindex="-1" aria-label={self.page.name(lang)}
+                    class={self.back_navigation.then_some("back")}>
+                <div class="content" key={if empty {"welcome"} else {self.page.slug()}}>
                     if self.data.capabilities.core.is_none(){
                         <div class="warning">{icon("triangle-alert")}{lang.missing_core()}</div>
                     }
@@ -1055,10 +1041,24 @@ impl Component for App {
                 <div class="brand" data-tauri-drag-region="true" title={format!("Chuma {}",VERSION)}>
                     if !empty {<span>{"Chuma"}</span>}
                 </div>
-                <nav aria-label={lang.main_menu()} class={classes!(self.backwards.then_some("backwards"))}>{for Page::NAV.into_iter().map(nav)}</nav>
+                <nav aria-label={lang.main_menu()}>
+                    {for Page::NAV.into_iter().map(|p|html!{
+                        <button type="button" class={classes!("nav","nav-face", (self.page==p).then_some("active"))} aria-current={if self.page==p{"page"}else{"false"}}
+                            title={p.name(lang)} aria-label={p.name(lang)} onclick={ctx.link().callback(move|_|Msg::Go(p))}>
+                            {nav_label(p)}
+                            if p==Page::Routes&&self.route_dirty{<span class="dot changed"/>}
+                            if p==Page::Settings&&self.releases.available.is_some(){<span class="dot changed" title={lang.update_available()}/>}
+                        </button>
+                    })}
+                    // Clip the contrasting ink together with the moving highlight.
+                    // Only the five real buttons are interactive or accessible.
+                    <span class="nav-highlight" aria-hidden="true" style={format!("--index:{}",self.page as usize)}>
+                        {for Page::NAV.into_iter().map(|p|html!{<span class="nav-face">{nav_label(p)}</span>})}
+                    </span>
+                </nav>
                 if !empty {
                     <button class="dock-info live-summary" type="button" title={self.live.message.clone()} onclick={ctx.link().callback(|_|Msg::Go(Page::Home))}>
-                        <span class={classes!("dot",self.live.running().then_some("live-nav"))}/>
+                        {connection_mark(self.live.phase)}
                         <span>{match self.live.phase{
                             Phase::Verified=>duration(self.live.elapsed),
                             Phase::Starting|Phase::Stopping=>lang.waiting().into(),
@@ -1085,8 +1085,8 @@ impl App {
         let Some(n) = &self.notice else {
             return Html::default();
         };
-        html! {<div class={classes!("toast",n.error.then_some("bad"))} role="status">{icon(if n.error{"triangle-alert"}else{"circle-check"})}
-        <span>{strings::feedback(lang, &n.text).to_owned()}</span><button aria-label={lang.hide()} class="icon-btn" type="button" onclick={ctx.link().callback(|_|Msg::ClearToast)}>{icon("x")}</button></div>}
+        html! {<div class={classes!("toast",n.error.then_some("bad"),n.leaving.then_some("leaving"))} role="status" inert={n.leaving}>{icon(if n.error{"triangle-alert"}else{"circle-check"})}
+        <span>{strings::feedback(lang, &n.text).to_owned()}</span><button aria-label={lang.hide()} class="icon-btn" type="button" onclick={ctx.link().callback(|_|Msg::DismissToast)}>{icon("x")}</button></div>}
     }
     fn header(&self, tools: Html) -> Html {
         let lang = self.lang();
