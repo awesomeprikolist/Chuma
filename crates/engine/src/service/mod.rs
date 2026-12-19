@@ -512,6 +512,13 @@ impl Engine {
                 },
                 "",
             ),
+            Request::SetAppIcon(icon) => self.change(
+                |b| {
+                    b.settings.app_icon = icon;
+                    Ok(())
+                },
+                "",
+            ),
             Request::SetTheme(theme) => self.change(
                 |b| {
                     b.settings.theme = theme;

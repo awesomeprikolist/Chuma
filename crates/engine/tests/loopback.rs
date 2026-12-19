@@ -636,6 +636,8 @@ fn exercise_vless_routes(folder: &Path, link: String) {
     );
     e.handle(Request::SetTheme(Theme::Light)).unwrap();
     assert_eq!(e.snapshot().settings.theme, Theme::Light);
+    e.handle(Request::SetAppIcon(AppIcon::Sapphire)).unwrap();
+    assert_eq!(e.snapshot().settings.app_icon, AppIcon::Sapphire);
     assert_eq!(e.live().server.as_deref(), Some(id.as_str()));
     let before = e.snapshot();
     e.handle(Request::SetLanguage(Language::English)).unwrap();
@@ -725,6 +727,7 @@ fn exercise_vless_routes(folder: &Path, link: String) {
     let reopened = Engine::open(dir.path(), folder).unwrap();
     assert_eq!(reopened.snapshot().routing, routes);
     assert_eq!(reopened.settings().theme, Theme::Light);
+    assert_eq!(reopened.settings().app_icon, AppIcon::Sapphire);
     reopened.shutdown();
     live.store(false, Ordering::Release);
     assert_eq!(worker.join().unwrap(), 4);

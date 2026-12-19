@@ -4,10 +4,12 @@ import { Resvg } from '@resvg/resvg-js';
 
 const output = 'crates/desktop/icons';
 mkdirSync(output, { recursive: true });
-const logo = readFileSync('assets/chuma.svg','utf8');
-const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect x="1" y="1" width="62" height="62" rx="12" fill="#050404"/><g transform="translate(8 8)">'+logo+'</g></svg>';
+const svg = readFileSync('assets/chuma.svg','utf8');
+const render = (source, width) => Buffer.from(new Resvg(source, {
+  font: {loadSystemFonts:false}, fitTo: {mode:'width', value:width}
+}).render().asPng());
 const sizes = [16,24,32,48,64,128,256];
-const parts = sizes.map(width => Buffer.from(new Resvg(svg, {font:{loadSystemFonts:false},fitTo:{mode:'width',value:width}}).render().asPng()));
+const parts = sizes.map(width => render(svg, width));
 const head = Buffer.alloc(6 + sizes.length*16);
 head.writeUInt16LE(1,2);
 head.writeUInt16LE(sizes.length,4);
@@ -23,5 +25,21 @@ for(const [i,w] of sizes.entries()){
 }
 writeFileSync(output+'/icon.ico',Buffer.concat([head,...parts]));
 writeFileSync(output+'/icon.png',parts.at(-1));
-mkdirSync('crates/ui/static/img',{recursive:true});
+// The settings previews and the native shell share these bundled PNGs.
+const previews = 'crates/ui/static/img/app-icons';
+mkdirSync(previews,{recursive:true});
 copyFileSync('assets/chuma.svg','crates/ui/static/img/chuma.svg');
+writeFileSync(previews+'/onyx.png', parts.at(-1));
+const colors = {
+  ruby:      ['#861d36', '#faf4e9'],
+  burgundy:  ['#500e22', '#faf4e9'],
+  garnet:    ['#300916', '#efc696'],
+  ivory:     ['#f7eddc', '#62152b'],
+  sapphire:  ['#152647', '#e1eaff'],
+  malachite: ['#103b33', '#f5e3bc'],
+  plum:      ['#3d1d39', '#ffdae2'],
+};
+for (const [name, [base, ink]] of Object.entries(colors)) {
+  const variant = svg.replace('#0c080a', base).replace('#faf4e9', ink);
+  writeFileSync(previews+'/'+name+'.png', render(variant, 256));
+}

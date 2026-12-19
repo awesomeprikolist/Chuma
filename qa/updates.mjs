@@ -4,6 +4,29 @@ import {setup} from './harness.mjs';
 const {page,nav,shot,finish}=await setup();
 const btn=(name,parent=page)=>parent.getByRole('button',{name,exact:true});
 const modal=page.getByRole('dialog');
+const row=page.locator('.app-release');
+async function bottomPosition(){
+  return row.evaluate(el=>{
+    const view=document.querySelector('#workspace');
+    const rect=el.getBoundingClientRect(),bounds=view.getBoundingClientRect();
+    return {top:Math.round(rect.top),scroll:view.scrollTop,visible:rect.top>=bounds.top-1&&rect.bottom<=bounds.bottom+1};
+  });
+}
+async function checkAtBottom(label){
+  await page.locator('#workspace').evaluate(view=>view.scrollTop=view.scrollHeight);
+  const before=await bottomPosition();
+  assert(before.visible && before.scroll>0,'the check must start at the bottom of a scrolled page');
+  await btn(label,row).click();
+  return before;
+}
+async function checkReturnPosition(before,label){
+  await modal.waitFor({state:'hidden'});
+  const after=await bottomPosition();
+  assert(after.visible,'the available update must remain in view after dismissal');
+  assert(Math.abs(before.scroll-after.scroll)<=1 && Math.abs(before.top-after.top)<=1,'update row moved');
+  assert(await btn(label,row).evaluate(el=>el===document.activeElement),'return focus to the update button');
+  assert.equal(await row.count(),1);
+}
 try {
   await page.waitForSelector('.welcome');
   // Let the startup request finish before scripting the manual checks.
@@ -36,9 +59,13 @@ try {
   await page.getByText('Установлена последняя версия.').waitFor();
   await btn('Проверить обновления').click();
   await page.getByText('Недоступен GitHub').waitFor();
-  await btn('Проверить обновления').click();
+  const before=await checkAtBottom('Проверить обновления');
   await modal.getByText('Доступна Chuma 1.2.3').waitFor();
+  assert(await btn('Обновить сейчас',modal).isEnabled());
+  await shot('update-manual');
   await btn('Позже',modal).click();
+  await checkReturnPosition(before,'Обновить');
+  await shot('update-later');
   assert.equal(await page.evaluate(()=>window.__installs),0);
   await page.getByRole('switch',{name:'Скрывать адреса'}).click();
   await btn('Обновить').click();
@@ -57,6 +84,35 @@ try {
   await modal.getByRole('alert').getByText('Подпись не подтверждена.').waitFor();
   await btn('Позже',modal).click();
   assert.equal(await page.evaluate(()=>window.__installs),1);
+  // A manual check must show the result even when a draft prevents installation.
+  await page.reload();
+  await nav('Настройки');
+  await page.getByText('Установлена последняя версия.').waitFor();
+  await page.locator('#ui-language').selectOption('en');
+  await page.locator('html[lang="en"]').waitFor();
+  const mask=page.getByRole('switch',{name:'Hide addresses'});
+  await mask.click();
+  const draft=await mask.getAttribute('aria-checked');
+  await page.evaluate(()=>{
+    window.__installs=0;
+    window.chumaCheckUpdate=async()=>'1.2.4';
+    window.chumaInstallUpdate=async()=>{window.__installs++;throw 'Unexpected download'};
+  });
+  const draftPosition=await checkAtBottom('Check for updates');
+  await modal.getByRole('heading',{name:'Chuma 1.2.4 is available'}).waitFor();
+  await modal.getByText('Save or discard your changes before installing.').waitFor();
+  assert(await btn('Update now',modal).isDisabled());
+  await shot('update-manual-draft-en');
+  await page.keyboard.press('Escape');
+  await checkReturnPosition(draftPosition,'Update');
+  assert.equal(await mask.getAttribute('aria-checked'),draft);
+  await btn('Cancel',page.locator('.page-head')).click();
+  await btn('Update',row).click();
+  assert(await btn('Update now',modal).isEnabled());
+  await btn('Later',modal).click();
+  assert.equal(await page.evaluate(()=>window.__installs),0);
+  await page.locator('#ui-language').selectOption('ru');
+  await page.locator('html[lang="ru"]').waitFor();
   // Drive the periodic check without advancing the clock for other timers.
   // Never reach a real updater, even if a bug attempted an unsolicited install.
   await page.addInitScript(()=>{
@@ -132,5 +188,5 @@ try {
   await offer('Chuma 1.2.7 is available');
   await btn('Later',modal).click();
   assert.equal(await page.evaluate(()=>window.__installs),0);
-  console.log('Update prompts in RU/EN, repeat suppression, drafts, retry, progress and explicit consent passed.');
+  console.log('Manual and background prompts in RU/EN, scroll position, focus, repeat suppression, drafts, retries, progress and explicit consent passed.');
 }finally{await finish();}

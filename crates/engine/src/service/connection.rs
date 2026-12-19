@@ -3,6 +3,7 @@ use super::*;
 pub(super) fn network_changed(before: &Settings, after: &Settings) -> bool {
     let current = Settings {
         theme: after.theme,
+        app_icon: after.app_icon,
         language: after.language,
         motion: after.motion,
         tray: after.tray,

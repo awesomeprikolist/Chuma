@@ -249,6 +249,8 @@ pub(super) trait Labels: Copy {
         disconnect_and_update: "Отключиться и обновить" => "Disconnect and update";
         wait_for_tests: "Дождитесь окончания проверок и обновления подписок." => "Wait for tests and subscription updates to finish.";
         save_before_update: "Сохраните или отмените незавершённые изменения перед установкой." => "Save or discard your changes before installing.";
+        save_routes_before_update: "Сначала сохраните или отмените изменения в разделе «Маршруты»." => "Save or discard your changes in Routes before installing.";
+        complete_import_before_update: "Сначала добавьте ссылку или очистите поле в разделе «Подключение»." => "Add the link or clear the input on the Connection screen before installing.";
         up_to_date: "Установлена последняя версия." => "You’re up to date.";
         update_schedule: "Проверка при запуске и каждые 30 минут." => "Checks at startup and every 30 minutes.";
         checking_updates: "Проверяем новые версии на GitHub…" => "Checking GitHub for updates…";

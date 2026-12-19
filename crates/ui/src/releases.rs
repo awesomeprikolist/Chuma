@@ -2,47 +2,63 @@
 //! and progress. It cannot provide a URL, a program path or an update key.
 use super::*;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum CheckOrigin {
+    Background,
+    Manual,
+}
+
 #[derive(Default)]
 pub(super) struct Releases {
     pub available: Option<String>,
-    pub offer_pending: bool,
+    pub offer_pending: Option<CheckOrigin>,
     checking: bool,
     checked: bool,
     error: Option<String>,
     progress: Option<u8>,
 }
 pub(super) enum Action {
-    Check(bool),
-    Checked(bool, Result<Option<String>, String>),
+    Check(CheckOrigin),
+    Checked(CheckOrigin, Result<Option<String>, String>),
     Install,
     Progress(u8),
     Failed(String),
 }
 
 impl App {
-    // Keep an offer pending while another task owns the window. Opening the
-    // dialog (including via Settings) consumes it for this version and session.
+    // A user who explicitly asked for a result should see it immediately.
+    // Installation still has its own guard, including for unsaved changes.
     pub(super) fn offer_update(&mut self) -> bool {
-        if !self.releases.offer_pending
-            || !self.ready
+        let Some(origin) = self.releases.offer_pending else {
+            return false;
+        };
+        if !self.ready
             || self.dialog != Dialog::None
             || self.pending
             || self.clipboard_pending
             || self.drag
             || doc().hidden()
-            || self.notice.as_ref().is_some_and(|n| n.error)
-            || self.update_blocker().is_some()
+        {
+            return false;
+        }
+        let manual = origin == CheckOrigin::Manual && self.page == Page::Settings;
+        if !manual
+            && (self.notice.as_ref().is_some_and(|n| n.error) || self.update_blocker().is_some())
         {
             return false;
         }
         self.open(Dialog::Release);
+        // The check button temporarily loses focus while the request runs.
+        if manual && let Some(button) = element("app-update-action") {
+            self.focus_back = Some(button);
+        }
         true
     }
 
     pub(super) fn release_action(&mut self, ctx: &Ctx, action: Action) -> bool {
         let link = ctx.link().clone();
         match action {
-            Action::Check(manual) => {
+            Action::Check(origin) => {
                 if self.releases.checking
                     || self.releases.progress.is_some()
                     || self.dialog == Dialog::Release
@@ -53,21 +69,21 @@ impl App {
                 self.releases.error = None;
                 spawn_local(async move {
                     let result = bridge::check_update().await;
-                    link.send_message(Msg::Release(Action::Checked(manual, result)));
+                    link.send_message(Msg::Release(Action::Checked(origin, result)));
                 });
             }
-            Action::Checked(manual, result) => {
+            Action::Checked(origin, result) => {
                 self.releases.checking = false;
                 match result {
                     Err(e) => {
-                        if manual {
+                        if origin == CheckOrigin::Manual {
                             self.releases.error = Some(e);
                         }
                     }
                     Ok(version) => {
                         self.releases.checked = true;
-                        if self.releases.available != version || manual {
-                            self.releases.offer_pending = version.is_some();
+                        if self.releases.available != version || origin == CheckOrigin::Manual {
+                            self.releases.offer_pending = version.as_ref().map(|_| origin);
                         }
                         self.releases.available = version;
                         self.offer_update();
@@ -120,11 +136,12 @@ impl App {
             Some(lang.wait_for_connection())
         } else if self.live.test.is_some() || !self.live.updating.is_empty() || self.updating {
             Some(lang.wait_for_tests())
-        } else if self.route_dirty
-            || (self.page == Page::Settings && self.settings_dirty())
-            || !self.link.trim().is_empty()
-        {
+        } else if self.route_dirty {
+            Some(lang.save_routes_before_update())
+        } else if self.page == Page::Settings && self.settings_dirty() {
             Some(lang.save_before_update())
+        } else if !self.link.trim().is_empty() {
+            Some(lang.complete_import_before_update())
         } else {
             None
         }
@@ -147,14 +164,27 @@ impl App {
         if r.checking {
             detail = lang.checking_updates().into();
         }
-        let button = if r.available.is_some() {
-            html! {<button class="button primary compact" type="button" disabled={self.pending||r.checking}
-            onclick={open(ctx,Dialog::Release)}>{icon("download")}{lang.update()}</button>}
+        let (style, glyph, label, onclick) = if r.available.is_some() {
+            (
+                "primary",
+                "download",
+                lang.update(),
+                open(ctx, Dialog::Release),
+            )
         } else {
-            html! {<button class="button secondary compact" type="button" disabled={r.checking||self.pending}
-                onclick={ctx.link().callback(|_|Msg::Release(Action::Check(true)))}>
-                {loading(r.checking,"refresh-cw")}{lang.check_updates()}
-            </button>}
+            (
+                "secondary",
+                "refresh-cw",
+                lang.check_updates(),
+                ctx.link()
+                    .callback(|_| Msg::Release(Action::Check(CheckOrigin::Manual))),
+            )
+        };
+        let button = html! {
+            <button id="app-update-action" class={classes!("button", style, "compact")}
+                type="button" disabled={self.pending || r.checking} {onclick}>
+                {loading(r.checking, glyph)}{label}
+            </button>
         };
         html! {<div class="surface fields app-release" aria-live="polite">
             {field_row(&format!("Chuma {VERSION}"),&detail,button)}

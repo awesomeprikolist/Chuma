@@ -43,6 +43,34 @@ pub enum Theme {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
+pub enum AppIcon {
+    Ruby,
+    Burgundy,
+    Garnet,
+    Ivory,
+    #[default]
+    Onyx,
+    Sapphire,
+    Malachite,
+    Plum,
+}
+
+impl AppIcon {
+    pub fn asset(self) -> &'static str {
+        match self {
+            Self::Ruby => "img/app-icons/ruby.png",
+            Self::Burgundy => "img/app-icons/burgundy.png",
+            Self::Garnet => "img/app-icons/garnet.png",
+            Self::Ivory => "img/app-icons/ivory.png",
+            Self::Onyx => "img/app-icons/onyx.png",
+            Self::Sapphire => "img/app-icons/sapphire.png",
+            Self::Malachite => "img/app-icons/malachite.png",
+            Self::Plum => "img/app-icons/plum.png",
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
 pub enum DnsMode {
     #[default]
     Remote,
@@ -63,6 +91,7 @@ pub enum Stack {
 #[serde(default)]
 pub struct Settings {
     pub theme: Theme,
+    pub app_icon: AppIcon,
     pub language: Language,
     pub motion: bool,
     pub mode: Mode,
@@ -91,6 +120,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Theme::Dark,
+            app_icon: AppIcon::default(),
             language: Language::default(),
             motion: true,
             mode: Mode::Local,
@@ -492,6 +522,7 @@ pub enum Request {
     NormalizeRule(Rule),
     Configure(Settings),
     SetTheme(Theme),
+    SetAppIcon(AppIcon),
     SetLanguage(Language),
     /// Switch the current profile's saved rules, without sending a rule editor draft.
     SetRouteMode {

@@ -1,6 +1,41 @@
 use super::*;
 
 impl App {
+    fn app_icon_picker(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
+        let title = lang.text("Значок приложения", "App icon");
+        let options = [
+            (AppIcon::Ruby, "Рубин", "Ruby"),
+            (AppIcon::Burgundy, "Бургунди", "Burgundy"),
+            (AppIcon::Garnet, "Гранат", "Garnet"),
+            (AppIcon::Ivory, "Айвори", "Ivory"),
+            (AppIcon::Onyx, "Оникс", "Onyx"),
+            (AppIcon::Sapphire, "Сапфир", "Sapphire"),
+            (AppIcon::Malachite, "Малахит", "Malachite"),
+            (AppIcon::Plum, "Слива", "Plum"),
+        ];
+        html! {<>
+            <div class="section-title"><h2 id="app-icon-title">{title}</h2></div>
+            <div class="app-icons" role="group" aria-labelledby="app-icon-title">
+                {for options.into_iter().map(|(variant, ru, en)| {
+                    let name = lang.text(ru, en);
+                    let selected = self.data.settings.app_icon == variant;
+                    html! {
+                        <button type="button" class="app-icon-option" aria-pressed={selected.to_string()}
+                            aria-label={format!("{title} · {name}")}
+                            onclick={ctx.link().callback(move |_| Msg::Pick(Choice::AppIcon(variant)))}>
+                            <span class="app-icon-preview">
+                                <img src={variant.asset()} alt="" draggable="false"/>
+                                if selected {<span class="app-icon-check">{icon("check")}</span>}
+                            </span>
+                            {name}
+                        </button>
+                    }
+                })}
+            </div>
+        </>}
+    }
+
     pub(super) fn settings_dirty(&self) -> bool {
         let saved = &self.data.settings;
         self.settings != *saved
@@ -22,6 +57,7 @@ impl App {
                 port: a.data.capabilities.suggested_port,
                 mode: Mode::desktop_default(a.data.capabilities.system_proxy),
                 theme: old.theme,
+                app_icon: old.app_icon,
                 language: old.language,
                 motion: old.motion,
                 autostart: old.autostart,
@@ -87,7 +123,6 @@ impl App {
                     </span>
                 </label>
             </div>
-            if self.releases.available.is_some() {{self.update_row(ctx)}}
             if self.tab==Tab::General{
                 <div class="section-title"><h2>{lang.theme()}</h2></div>
                 <div class="themes">
@@ -96,6 +131,7 @@ impl App {
                     {theme(Theme::Wine,"sample-wine",lang.wine(),"wine")}
                     {theme(Theme::Auto,"sample-auto",lang.system(),"monitor")}
                 </div>
+                {self.app_icon_picker(ctx)}
                 <div class="section-title"><h2>{lang.startup_window()}</h2></div>
                 <div class="surface fields">
                     {flip!(lang.autostart(),"",autostart,!caps.autostart)}
@@ -104,7 +140,7 @@ impl App {
                     {flip!(lang.smooth_transitions(),lang.motion_hint(),motion,false)}
                     {flip!(lang.hide_addresses(),lang.hide_addresses_hint(),mask_hosts,false)}
                 </div>
-                if self.releases.available.is_none() {{self.update_row(ctx)}}
+                {self.update_row(ctx)}
                 <p class="footnote">{format!("sing-box {}   ·   {}",caps.core.as_deref().unwrap_or("—"),caps.vault)}</p>
             }
             if self.tab==Tab::Network{

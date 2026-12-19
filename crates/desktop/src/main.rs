@@ -11,6 +11,7 @@ use tauri::{
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
 use tauri_plugin_autostart::ManagerExt;
+mod app_icon;
 mod applications;
 mod clipboard;
 mod releases;
@@ -82,11 +83,14 @@ async fn exchange(
                 rollback = Some(previous)
             }
         }
-        let affects_language = matches!(
+        let affects_shell = matches!(
             request,
-            Request::SetLanguage(_) | Request::Configure(_) | Request::Restore { .. }
+            Request::SetLanguage(_)
+                | Request::SetAppIcon(_)
+                | Request::Configure(_)
+                | Request::Restore { .. }
         );
-        let before = affects_language.then(|| service.settings().language);
+        let before = affects_shell.then(|| service.settings());
         let result = service.handle(request);
         if result.is_err()
             && let Some(enabled) = rollback
@@ -101,11 +105,14 @@ async fn exchange(
         let response =
             result.map_err(|error| error.translated(service.settings().language).to_owned())?;
         if let Some(before) = before {
-            let language = service.settings().language;
-            if before != language
+            let current = service.settings();
+            if before.language != current.language
                 && let Some(items) = app.try_state::<TrayItems>()
             {
-                items.localize(language);
+                items.localize(current.language);
+            }
+            if before.app_icon != current.app_icon {
+                app_icon::refresh(&app);
             }
         }
         serde_json::to_string(&response).map_err(|_| "Ошибка чтения ответа.".into())
@@ -187,7 +194,7 @@ impl TrayItems {
     }
 }
 
-fn tray(app: &AppHandle) -> tauri::Result<()> {
+fn tray(app: &AppHandle, image: tauri::image::Image<'static>) -> tauri::Result<()> {
     let item = |id: &str, title: &str| MenuItem::with_id(app, id, title, true, None::<&str>);
     let titles = tray_labels(app.state::<Engine>().settings().language);
     let open = item("open", titles[0])?;
@@ -197,11 +204,9 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let quit = item("quit", titles[4])?;
     let sep = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &start, &stop, &update, &sep, &quit])?;
-    TrayIconBuilder::new()
+    TrayIconBuilder::with_id(app_icon::TRAY_ID)
         .menu(&menu)
-        .icon(tauri::image::Image::from_bytes(include_bytes!(
-            "../icons/icon.png"
-        ))?)
+        .icon(image)
         .tooltip("Chuma")
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|icon, event| {
@@ -264,8 +269,9 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let service = Engine::open_default_with_language(language)
                 .map_err(|error| std::io::Error::other(error.translated(language).to_owned()))?;
             app.manage(service.clone());
-            let has_tray = tray(app.handle()).is_ok();
-
+            let has_tray = app_icon::install(app.handle())
+                .and_then(|image| tray(app.handle(), image))
+                .is_ok();
             service.desktop(has_tray, app.autolaunch().is_enabled().ok());
             if !has_tray {
                 service.log(

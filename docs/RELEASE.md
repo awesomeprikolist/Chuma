@@ -1,17 +1,17 @@
-## Chuma 0.1.4 для Windows x64
+## Chuma 0.1.5 для Windows x64
 
-- Английский язык доступен на первом экране по кнопке **EN** и в **Настройки → Язык → English**. Интерфейс, уведомления и меню в трее переключаются сразу. У существующих профилей остаётся русский язык.
-- При обнаружении новой версии Chuma предложит **Обновить сейчас** или **Позже** прямо в текущем окне. Проверка выполняется при запуске и каждые 30 минут. Открытый редактор можно спокойно закрыть или сохранить.
-- При активном подключении кнопка **Отключиться и обновить** сначала скачает и проверит файл. Соединение прервётся перед установкой.
+- Нажмите **Проверить обновления** внизу «Настройки → Основные». Если вышла новая версия, сразу откроется окно с кнопками **Обновить сейчас** и **Позже**. При закрытии окна кнопка **Обновить** останется на том же месте.
+- Если вы ещё редактируете настройки, маршруты или ссылку, окно покажет, что нужно закончить перед установкой. Правки сохранятся при закрытии окна.
+- В **Настройки → Основные → Значок приложения** доступны восемь расцветок лебедя. Значки окна и трея меняются сразу. По умолчанию выбран «Оникс».
 
-Для перехода с 0.1.3 один раз откройте **Настройки → Основные → Проверить обновления → Обновить** или скачайте установщик. Перед ручной установкой полностью закройте Chuma, включая значок в трее. Подписки и настройки сохранятся.
+При переходе с 0.1.3 нажмите «Обновить» в верхней части настроек или скачайте **Chuma-Setup-x64.exe**. Версия 0.1.4 сама предложит обновление. Перед ручной установкой полностью закройте Chuma через трей. Подписки и настройки сохранятся.
 
-## Chuma 0.1.4 for Windows x64
+## Chuma 0.1.5 for Windows x64
 
-- Choose **EN** on the welcome screen or **Настройки → Язык → English** in Settings. The interface, notifications and tray menu switch immediately. Existing profiles keep Russian until you change it.
-- Chuma checks GitHub at startup and every 30 minutes. When a new version is available, choose **Update now** or **Later** in the current window. You can finish editing before the prompt appears.
-- When connected, **Disconnect and update** downloads and verifies the installer before disconnecting.
+- Choose **Check for updates** at the bottom of **Settings → General**. If a new version is available, a dialog offers **Update now** or **Later**. Close it and the **Update** button stays in the same place.
+- The dialog explains what to finish before installing if you are editing settings, routes or a subscription link. Dismissing it keeps your draft.
+- Choose one of eight swan icons in **Settings → General → App icon**. The window and tray icons change immediately. The default is Onyx.
 
-To upgrade from 0.1.3, use its manual update in Settings once or download **Chuma-Setup-x64.exe**. Quit Chuma from the tray before a manual installation. Your subscriptions and settings are preserved. The built-in updater verifies the release signature. The installer has no Windows Authenticode certificate.
+When upgrading from 0.1.3, select **Обновить** at the top of Settings or download **Chuma-Setup-x64.exe**. Version 0.1.4 offers the update automatically. Quit Chuma from the tray before a manual installation. The built-in updater verifies the release signature. The installer has no Windows Authenticode certificate.
 
-[English guide](https://github.com/awesomeprikolist/Chuma/blob/v0.1.4/README.en.md) · [Руководство](https://github.com/awesomeprikolist/Chuma/blob/v0.1.4/README.md)
+[English guide](https://github.com/awesomeprikolist/Chuma/blob/v0.1.5/README.en.md) · [Руководство](https://github.com/awesomeprikolist/Chuma/blob/v0.1.5/README.md)

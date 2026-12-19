@@ -44,13 +44,19 @@ Select **Routes** and choose the default for new connections. Each mode keeps it
 
 Switching the default applies immediately to new connections in a saved profile. Existing connections keep their previous route. After editing rules, choose **Save** or **Apply and reconnect**. Reconnecting briefly interrupts the tunnel.
 
+## App icon
+
+Choose one of eight swan icons in **Settings → General → App icon**. The window and tray icons change immediately. Your choice is saved independently of the theme. The executable and installer use Onyx, a white swan on a black background. Windows may keep the default icon for pinned shortcuts.
+
 ## Get updates
 
-Chuma checks GitHub at startup and every 30 minutes. When it finds a new stable release, it offers the update in the current window. An open editor or unfinished changes can delay the prompt.
+Select **Check for updates** at the bottom of **Settings → General**. If a new version is available, Chuma opens a dialog right away. The button stays in the same place. If you have unsaved changes, the dialog explains what to finish before installing.
+
+Chuma also checks GitHub at startup and every 30 minutes. Background prompts wait until you finish editing or importing.
 
 - **Update now** downloads the installer, verifies its signature and version, and restarts Chuma after installation. Profiles and preferences are preserved.
 - **Disconnect and update** keeps the connection active until verification succeeds.
-- **Later** hides the offer for this version until the next launch. You can still choose **Settings → Update** at any time.
+- **Later** hides the offer for this version until the next launch. To reopen it, choose **Update** in the same row at the bottom of **Settings → General**.
 
 When upgrading from 0.1.3, use **Настройки → Основные → Проверить обновления → Обновить** once or download the installer directly. Only the setup executable is needed for manual installation. The app reads `latest.json` automatically. The installer has no Windows Authenticode certificate. Each release includes a SHA-256 checksum.
 

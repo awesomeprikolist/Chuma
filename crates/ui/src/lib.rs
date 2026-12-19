@@ -101,6 +101,7 @@ enum Dialog {
 enum Choice {
     Language(Language),
     Theme(Theme),
+    AppIcon(AppIcon),
     Route(Policy),
 }
 #[derive(Clone)]
@@ -246,6 +247,13 @@ impl App {
     fn lang(&self) -> Language {
         self.data.settings.language
     }
+    fn sync_app_icon(&mut self, icon: AppIcon) {
+        self.data.settings.app_icon = icon;
+        self.settings.app_icon = icon;
+        if let Some(link) = doc().get_element_by_id("app-icon") {
+            let _ = link.set_attribute("href", icon.asset());
+        }
+    }
     fn sync_language(&mut self, language: Language) {
         if self.ready && self.lang() != language {
             self.table.take();
@@ -305,7 +313,7 @@ impl App {
         self.error.clear();
         self.modal_changed = true;
         match &d {
-            Dialog::Release => self.releases.offer_pending = false,
+            Dialog::Release => self.releases.offer_pending = None,
             Dialog::Import => {
                 self.form = Form {
                     import: Import {
@@ -391,6 +399,7 @@ impl App {
                 self.stale_poll = self.polling;
                 match choice {
                     Choice::Language(language) => self.sync_language(language),
+                    Choice::AppIcon(icon) => self.sync_app_icon(icon),
                     Choice::Theme(theme) => {
                         self.data.settings.theme = theme;
                         self.settings.theme = theme;
@@ -630,10 +639,14 @@ impl Component for App {
         let periodic = link.clone();
         Self {
             _first_check: Some(Timeout::new(1500, move || {
-                startup.send_message(Msg::Release(releases::Action::Check(false)))
+                startup.send_message(Msg::Release(releases::Action::Check(
+                    releases::CheckOrigin::Background,
+                )))
             })),
             _update_timer: Some(Interval::new(30 * 60 * 1000, move || {
-                periodic.send_message(Msg::Release(releases::Action::Check(false)))
+                periodic.send_message(Msg::Release(releases::Action::Check(
+                    releases::CheckOrigin::Background,
+                )))
             })),
             limit: 125,
             _interval: Some(Interval::new(1000, move || link.send_message(Msg::Poll))),
@@ -658,6 +671,9 @@ impl Component for App {
                     }
                     Choice::Theme(theme) if self.data.settings.theme != theme => {
                         Request::SetTheme(theme)
+                    }
+                    Choice::AppIcon(icon) if self.data.settings.app_icon != icon => {
+                        Request::SetAppIcon(icon)
                     }
                     Choice::Route(policy) => {
                         let Some(active) = self.routing.active() else {
@@ -761,6 +777,9 @@ impl Component for App {
                             return false;
                         }
                         if let Some(s) = snapshot {
+                            if !self.ready || self.data.settings.app_icon != s.settings.app_icon {
+                                self.sync_app_icon(s.settings.app_icon);
+                            }
                             if !self.ready || self.lang() != s.settings.language {
                                 self.sync_language(s.settings.language);
                             }

@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "assets": "node scripts/assets.mjs",
-    "test": "node qa/views.mjs && node qa/layout.mjs && node qa/layout.mjs --english && node qa/language.mjs && node qa/interactions.mjs && node qa/routes.mjs && node qa/themes.mjs && node qa/updates.mjs && node qa/route-live.mjs && node qa/vless.mjs && node qa/manual.mjs && node qa/large.mjs"
+    "test": "node qa/views.mjs && node qa/layout.mjs && node qa/layout.mjs --english && node qa/language.mjs && node qa/interactions.mjs && node qa/routes.mjs && node qa/themes.mjs && node qa/app-icons.mjs && node qa/updates.mjs && node qa/route-live.mjs && node qa/vless.mjs && node qa/manual.mjs && node qa/large.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
