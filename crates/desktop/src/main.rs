@@ -15,6 +15,8 @@ mod app_icon;
 mod applications;
 mod clipboard;
 mod releases;
+#[cfg(windows)]
+mod taskbar;
 
 type Result<T> = std::result::Result<T, String>;
 
@@ -259,6 +261,9 @@ fn tray(app: &AppHandle, image: tauri::image::Image<'static>) -> tauri::Result<(
 }
 
 fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let context = tauri::generate_context!();
+    #[cfg(windows)]
+    taskbar::identify(&context.config().identifier);
     tauri::Builder::default()
         .manage(releases::Releases::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
@@ -272,6 +277,10 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             let has_tray = app_icon::install(app.handle())
                 .and_then(|image| tray(app.handle(), image))
                 .is_ok();
+            // Let Explorer see the saved icon on the very first taskbar button.
+            app.get_webview_window("main")
+                .ok_or(tauri::Error::WindowNotFound)?
+                .show()?;
             service.desktop(has_tray, app.autolaunch().is_enabled().ok());
             if !has_tray {
                 service.log(
@@ -290,12 +299,18 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event
-                && let Some(service) = window.try_state::<Engine>()
-                && service.settings().tray
-                && window.hide().is_ok()
-            {
-                api.prevent_close();
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if let Some(service) = window.try_state::<Engine>()
+                    && service.settings().tray
+                    && window.hide().is_ok()
+                {
+                    api.prevent_close();
+                    return;
+                }
+                #[cfg(windows)]
+                if let Ok(hwnd) = window.hwnd() {
+                    taskbar::clear(hwnd);
+                }
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -307,8 +322,15 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
             clipboard::read_clipboard,
             applications::route_apps
         ])
-        .build(tauri::generate_context!())?
+        .build(context)?
         .run(|app, event| {
+            #[cfg(windows)]
+            if matches!(event, RunEvent::ExitRequested { .. })
+                && let Some(window) = app.get_webview_window("main")
+                && let Ok(hwnd) = window.hwnd()
+            {
+                taskbar::clear(hwnd);
+            }
             if matches!(event, RunEvent::ExitRequested { .. } | RunEvent::Exit)
                 && let Some(engine) = app.try_state::<Engine>()
             {

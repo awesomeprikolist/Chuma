@@ -18,6 +18,13 @@ try {
         $entry=Join-Path $dest $Matches[2]
         if((Get-FileHash -LiteralPath $entry).Hash -ne $Matches[1]){throw "Installed payload differs at $entry"}
     }
+    $icons = foreach($name in @('ruby','burgundy','garnet','ivory','onyx','sapphire','malachite','plum')){
+        $source = if($name -eq 'onyx'){'crates/desktop/icons/icon.ico'}else{"crates/desktop/icons/variants/$name.ico"}
+        $hash=(Get-FileHash -LiteralPath (Join-Path $dest "app-icons/$name.ico")).Hash
+        if($hash -ne (Get-FileHash -LiteralPath $source).Hash){throw "Wrong taskbar icon for $name"}
+        $hash
+    }
+    if(($icons | Sort-Object -Unique).Count -ne 8){throw 'Duplicate taskbar icons'}
     $exe=Join-Path $dest 'chuma.exe'
     if((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $ver){throw 'Wrong executable version'}
     Write-Output "Verified $($files.Count) NSIS payload files and client version $ver."

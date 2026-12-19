@@ -73,6 +73,12 @@ try {
         'docs/screens/routes.png' = 'docs/screens/routes.png'
     }
     if (Test-Path -LiteralPath $loader) { $files['WebView2Loader.dll'] = $loader }
+    # Explorer caches taskbar icons by resource path and index. Keep a distinct
+    # multi-resolution file for each choice, including the default after upgrades.
+    $files['app-icons/onyx.ico'] = 'crates/desktop/icons/icon.ico'
+    foreach ($name in @('ruby','burgundy','garnet','ivory','sapphire','malachite','plum')) {
+        $files["app-icons/$name.ico"] = "crates/desktop/icons/variants/$name.ico"
+    }
     foreach ($item in @('sing-box.exe','xray.exe','libcronet.dll','LICENSE','LICENSE-Xray')) {
         $files["runtime/$item"] = "runtime/$item"
     }

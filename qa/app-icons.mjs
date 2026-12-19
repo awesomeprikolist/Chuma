@@ -8,6 +8,24 @@ const settings = async () => (await ipc({Poll:{revision:0}})).State.snapshot.set
 const previews = page.locator('.app-icon-option');
 const current = page.locator('.app-icon-option[aria-pressed=true]');
 const variants = ['Ruby','Burgundy','Garnet','Ivory','Onyx','Sapphire','Malachite','Plum'];
+function checkWindowsAsset(name) {
+  const file = name.toLowerCase();
+  const ico = readFileSync('crates/desktop/icons/'+(name==='Onyx'?'icon':'variants/'+file)+'.ico');
+  const sizes = [16,24,32,48,64,128,256];
+  assert.equal(ico.readUInt32LE(0), 0x10000);
+  assert.equal(ico.readUInt16LE(4), sizes.length);
+  for (const [i,size] of sizes.entries()) {
+    const entry = 6+i*16;
+    assert.equal(ico[entry] || 256, size);
+    assert.equal(ico[entry+1] || 256, size);
+    const start = ico.readUInt32LE(entry+12);
+    const frame = ico.subarray(start, start+ico.readUInt32LE(entry+8));
+    assert.equal(frame.readUInt32BE(0), 0x89504e47);
+    assert.equal(frame.readUInt32BE(16), size);
+    assert.equal(frame.readUInt32BE(20), size);
+    if (size === 256) assert.deepEqual(frame, readFileSync('crates/ui/static/img/app-icons/'+file+'.png'));
+  }
+}
 async function check(name) {
   const src = 'img/app-icons/'+name.toLowerCase()+'.png';
   await current.locator('img[src="'+src+'"]').waitFor();
@@ -28,6 +46,7 @@ try {
   await flag.click();
   const before = await settings();
   for (const [i,name] of variants.entries()) {
+    checkWindowsAsset(name);
     const option = previews.nth(i);
     if (i===0) await option.press('Space');
     else await option.click();

@@ -9,27 +9,34 @@ const render = (source, width) => Buffer.from(new Resvg(source, {
   font: {loadSystemFonts:false}, fitTo: {mode:'width', value:width}
 }).render().asPng());
 const sizes = [16,24,32,48,64,128,256];
-const parts = sizes.map(width => render(svg, width));
-const head = Buffer.alloc(6 + sizes.length*16);
-head.writeUInt16LE(1,2);
-head.writeUInt16LE(sizes.length,4);
-let offset=head.length;
-for(const [i,w] of sizes.entries()){
-  const start = 6 + i*16;
-  head[start]=head[start+1]=w%256;
-  head.writeUInt16LE(1, start+4);
-  head.writeUInt16LE(32, start+6);
-  head.writeUInt32LE(parts[i].length, start+8);
-  head.writeUInt32LE(offset, start+12);
-  offset+=parts[i].length;
-}
-writeFileSync(output+'/icon.ico',Buffer.concat([head,...parts]));
-writeFileSync(output+'/icon.png',parts.at(-1));
-// The settings previews and the native shell share these bundled PNGs.
 const previews = 'crates/ui/static/img/app-icons';
 mkdirSync(previews,{recursive:true});
+mkdirSync(output+'/variants',{recursive:true});
 copyFileSync('assets/chuma.svg','crates/ui/static/img/chuma.svg');
-writeFileSync(previews+'/onyx.png', parts.at(-1));
+
+// Generate the thumbnail, tray image and all Windows DPI sizes from the same
+// drawing. Onyx doubles as the default application and installer resource.
+function writeVariant(name, source) {
+  const parts = sizes.map(width => render(source, width));
+  const head = Buffer.alloc(6 + sizes.length*16);
+  head.writeUInt16LE(1,2);
+  head.writeUInt16LE(sizes.length,4);
+  let offset = head.length;
+  for (const [i,w] of sizes.entries()) {
+    const start = 6 + i*16;
+    head[start] = head[start+1] = w%256;
+    head.writeUInt16LE(1, start+4);
+    head.writeUInt16LE(32, start+6);
+    head.writeUInt32LE(parts[i].length, start+8);
+    head.writeUInt32LE(offset, start+12);
+    offset += parts[i].length;
+  }
+  const ico = name === 'onyx' ? '/icon.ico' : '/variants/'+name+'.ico';
+  writeFileSync(output+ico, Buffer.concat([head,...parts]));
+  writeFileSync(previews+'/'+name+'.png', parts.at(-1));
+  if (name === 'onyx') writeFileSync(output+'/icon.png', parts.at(-1));
+}
+writeVariant('onyx', svg);
 const colors = {
   ruby:      ['#861d36', '#faf4e9'],
   burgundy:  ['#500e22', '#faf4e9'],
@@ -41,5 +48,5 @@ const colors = {
 };
 for (const [name, [base, ink]] of Object.entries(colors)) {
   const variant = svg.replace('#0c080a', base).replace('#faf4e9', ink);
-  writeFileSync(previews+'/'+name+'.png', render(variant, 256));
+  writeVariant(name, variant);
 }

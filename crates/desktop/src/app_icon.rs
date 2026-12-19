@@ -1,5 +1,5 @@
 use chuma_engine::{Diagnostic, Engine};
-use chuma_model::Severity;
+use chuma_model::{AppIcon, Severity};
 use tauri::{AppHandle, Manager, image::Image};
 
 pub const TRAY_ID: &str = "chuma";
@@ -17,12 +17,19 @@ fn warn(app: &AppHandle) {
     );
 }
 
-// On Windows Tauri sets ICON_SMALL only. The taskbar and Alt+Tab can use
-// ICON_BIG instead. Perform both updates together on the UI thread.
-fn set_window(app: &AppHandle, image: Image<'static>) -> tauri::Result<()> {
+// On Windows Tauri sets ICON_SMALL only. Alt+Tab and window previews can
+// also use ICON_BIG. The taskbar group has its own shell property.
+fn set_window(app: &AppHandle, _choice: AppIcon, image: Image<'static>) -> tauri::Result<()> {
     let window = app
         .get_webview_window("main")
         .ok_or(tauri::Error::WindowNotFound)?;
+    #[cfg(windows)]
+    {
+        let hwnd = window.hwnd()?;
+        if crate::taskbar::apply(hwnd, &app.config().identifier, _choice).is_err() {
+            warn(app);
+        }
+    }
     window.set_icon(image)?;
     #[cfg(windows)]
     {
@@ -57,7 +64,7 @@ pub fn install(app: &AppHandle) -> tauri::Result<Image<'static>> {
             Image::from_bytes(include_bytes!("../icons/icon.png"))?
         }
     };
-    if set_window(app, image.clone()).is_err() {
+    if set_window(app, choice, image.clone()).is_err() {
         warn(app);
     }
     Ok(image)

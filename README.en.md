@@ -46,7 +46,7 @@ Switching the default applies immediately to new connections in a saved profile.
 
 ## App icon
 
-Choose one of eight swan icons in **Settings → General → App icon**. The window and tray icons change immediately. Your choice is saved independently of the theme. The executable and installer use Onyx, a white swan on a black background. Windows may keep the default icon for pinned shortcuts.
+Choose one of eight swan icons in **Settings → General → App icon**. Chuma applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, a white swan on a black background. Chuma preserves custom icons you set in a shortcut’s properties.
 
 ## Get updates
 
