@@ -411,7 +411,7 @@ fn tun_preflight_is_read_only_and_respects_saved_port() {
     let Err(err) = e.handle(Request::CheckTun(probe.clone())) else {
         panic!("expected busy port")
     };
-    assert!(err.contains("Порт"));
+    assert!(err.translated(Language::Russian).contains("Порт"));
     e.handle(Request::Configure(probe.clone())).unwrap();
     drop(e);
     let e = Engine::open(dir.path(), &folder).unwrap();
@@ -637,6 +637,18 @@ fn exercise_vless_routes(folder: &Path, link: String) {
     e.handle(Request::SetTheme(Theme::Light)).unwrap();
     assert_eq!(e.snapshot().settings.theme, Theme::Light);
     assert_eq!(e.live().server.as_deref(), Some(id.as_str()));
+    let before = e.snapshot();
+    e.handle(Request::SetLanguage(Language::English)).unwrap();
+    let en = e.snapshot();
+    assert_eq!(en.events.len(), before.events.len());
+    assert!(en.events.iter().any(|e| e.text.starts_with("Connecting ·")));
+    assert_eq!(en.routing, before.routing);
+    assert_eq!(en.servers, before.servers);
+    assert_eq!(e.live().server.as_deref(), Some(id.as_str()));
+    assert_eq!(probe(), 204, "language switch kept the active VLESS route");
+    e.handle(Request::SetLanguage(Language::Russian)).unwrap();
+    assert_eq!(e.snapshot().events, before.events);
+    assert_eq!(e.snapshot().settings, before.settings);
     let mut invalid = routes.clone();
     invalid.profiles[0].other_rules.push(Rule {
         kind: RuleKind::Cidr,
@@ -700,7 +712,14 @@ fn exercise_vless_routes(folder: &Path, link: String) {
     assert_eq!(routes.profiles[0].rules, vec![app]);
     switch(Policy::Direct);
     assert_eq!(probe(), 204, "restores proxy exceptions");
-    e.handle(Request::Disconnect).unwrap();
+    assert!(e.disconnect_for_update("other-server").is_err());
+    assert_eq!(
+        probe(),
+        204,
+        "a stale update prompt cannot disconnect a different server"
+    );
+    e.disconnect_for_update(&id).unwrap();
+    assert!(!e.live().running());
     e.shutdown();
     drop(e);
     let reopened = Engine::open(dir.path(), folder).unwrap();

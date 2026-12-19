@@ -6,7 +6,7 @@ use crate::{
     import::Profile,
     platform,
 };
-use chuma_model::{Mode, Route, Settings};
+use chuma_model::{Language, Mode, Route, Settings};
 use reqwest::blocking::Client;
 use serde_json::Value;
 use std::{
@@ -129,7 +129,7 @@ impl Cores {
     }
     pub fn path(&self, name: &str) -> Result<PathBuf> {
         if let Some(reason) = &self.error {
-            return Err(reason.clone());
+            return Err(reason.into());
         }
         if name == XRAY && !self.xray {
             return Err(
@@ -168,7 +168,10 @@ impl Process {
             .stdout(io())
             .stderr(io())
             .spawn()
-            .map_err(|_| format!("Не удалось запустить {core}. Проверьте файлы программы."))?;
+            .map_err(|_| crate::Diagnostic::Formatted {
+                ru: format!("Не удалось запустить {core}. Проверьте файлы программы."),
+                en: format!("Couldn’t start {core}. Check the application files."),
+            })?;
         let job = match platform::Job::attach(&child) {
             Ok(job) => job,
             Err(e) => {
@@ -186,7 +189,10 @@ impl Process {
             .take()
             .ok_or("Ядро не открыло входной поток.")?
             .write_all(&bytes)
-            .map_err(|_| format!("Не удалось передать параметры {core}."))?;
+            .map_err(|_| crate::Diagnostic::Formatted {
+                ru: format!("Не удалось передать параметры {core}."),
+                en: format!("Couldn’t send settings to {core}."),
+            })?;
         Ok(process)
     }
     fn check(files: &Cores, core: &str, config: &Value) -> Result<()> {
@@ -229,11 +235,22 @@ impl Process {
                     s if s.contains("transport") => "не поддерживается транспорт",
                     _ => "проверьте адрес, ключи, транспорт и параметры протокола",
                 };
-                return Err(format!("{core} отклонил конфигурацию — {message}."));
+                return Err(crate::Diagnostic::format(|language| {
+                    let message = crate::diagnostic::translate(language, message);
+                    match language {
+                        Language::Russian => format!("{core} отклонил конфигурацию — {message}."),
+                        Language::English => {
+                            format!("{core} rejected the configuration — {message}.")
+                        }
+                    }
+                }));
             }
             thread::sleep(Duration::from_millis(12));
         }
-        Err(format!("Истекло время проверки {core}."))
+        Err(crate::Diagnostic::Formatted {
+            ru: format!("Истекло время проверки {core}."),
+            en: format!("The {core} check timed out."),
+        })
     }
     fn alive(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
@@ -373,10 +390,11 @@ impl Monitor {
             response
         };
         if !response.status().is_success() {
-            return Err(format!(
-                "Проверочный адрес вернул HTTP {}.",
-                response.status().as_u16()
-            ));
+            let status = response.status().as_u16();
+            return Err(crate::Diagnostic::Formatted {
+                ru: format!("Проверочный адрес вернул HTTP {status}."),
+                en: format!("The test URL returned HTTP {status}."),
+            });
         }
         Ok(started.elapsed().as_millis().clamp(1, u32::MAX as u128) as u32)
     }
@@ -424,15 +442,28 @@ pub(crate) fn check_tun(
         Process::check(files, XRAY, x)?
     }
     let _local = reserve(settings.port)?;
+    let language = settings.language;
     let access = if platform::elevated() {
-        "Права администратора есть."
+        language.text(
+            "Права администратора есть.",
+            "Administrator privileges are available.",
+        )
     } else {
-        "Для запуска откройте Chuma от имени администратора."
+        language.text(
+            "Для запуска откройте Chuma от имени администратора.",
+            "Run Chuma as administrator to start TUN.",
+        )
     };
-    Ok(format!(
-        "Ядро приняло конфигурацию TUN. Порт {} свободен. {access} Сеть не изменялась.",
-        settings.port
-    ))
+    Ok(match language {
+        Language::Russian => format!(
+            "Ядро приняло конфигурацию TUN. Порт {} свободен. {access} Сеть не изменялась.",
+            settings.port
+        ),
+        Language::English => format!(
+            "The core accepted the TUN configuration. Port {} is available. {access} Network settings are unchanged.",
+            settings.port
+        ),
+    })
 }
 
 pub struct Session {
@@ -459,8 +490,9 @@ pub(crate) fn suggested_port(preferred: u16) -> u16 {
         .unwrap_or(preferred)
 }
 fn reserve(port: u16) -> Result<TcpListener> {
-    TcpListener::bind(("127.0.0.1", port)).map_err(|_| {
-        format!("Порт {port} занят или недоступен. Выберите другой порт в настройках.")
+    TcpListener::bind(("127.0.0.1", port)).map_err(|_| crate::Diagnostic::Formatted {
+        ru: format!("Порт {port} занят или недоступен. Выберите другой порт в настройках."),
+        en: format!("Port {port} is busy or unavailable. Choose another port in Settings."),
     })
 }
 fn listening(port: u16) -> bool {

@@ -2,8 +2,8 @@
 //! Native shell. The UI can request typed operations, never arbitrary file paths,
 //! process execution or remote web access. All network I/O lives in the engine.
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use chuma_engine::{Engine, Result};
-use chuma_model::{MAX_BACKUP, Request, Severity};
+use chuma_engine::Engine;
+use chuma_model::{Language, MAX_BACKUP, Request, Severity};
 use std::io::Write;
 use tauri::{
     AppHandle, Manager, RunEvent, WindowEvent,
@@ -14,6 +14,41 @@ use tauri_plugin_autostart::ManagerExt;
 mod applications;
 mod clipboard;
 mod releases;
+
+type Result<T> = std::result::Result<T, String>;
+
+#[tauri::command]
+fn ui_language(service: tauri::State<'_, Engine>) -> &'static str {
+    service.settings().language.code()
+}
+
+#[cfg(any(windows, test))]
+fn first_run_language(installer: Option<&str>, system: u16) -> Language {
+    // NSIS stores the chosen language as a decimal Windows LANGID.
+    // The low ten bits identify the primary language across regions.
+    match installer {
+        Some("1033") => Language::English,
+        Some("1049") => Language::Russian,
+        _ if system & 0x03ff == 0x09 => Language::English,
+        _ => Language::Russian,
+    }
+}
+
+fn initial_language() -> Language {
+    #[cfg(windows)]
+    {
+        // This read-only preference applies only before the first profile is saved.
+        let installer = windows_registry::CURRENT_USER
+            .open(r"Software\awesomeprikolist\Chuma")
+            .and_then(|key| key.get_string("Installer Language"))
+            .ok();
+        // SAFETY: this Windows function takes no arguments and returns a LANGID.
+        let id = unsafe { windows_sys::Win32::Globalization::GetUserDefaultUILanguage() };
+        first_run_language(installer.as_deref(), id)
+    }
+    #[cfg(not(windows))]
+    Language::Russian
+}
 
 #[tauri::command]
 async fn exchange(
@@ -47,6 +82,11 @@ async fn exchange(
                 rollback = Some(previous)
             }
         }
+        let affects_language = matches!(
+            request,
+            Request::SetLanguage(_) | Request::Configure(_) | Request::Restore { .. }
+        );
+        let before = affects_language.then(|| service.settings().language);
         let result = service.handle(request);
         if result.is_err()
             && let Some(enabled) = rollback
@@ -58,7 +98,16 @@ async fn exchange(
                 manager.disable()
             };
         }
-        let response = result?;
+        let response =
+            result.map_err(|error| error.translated(service.settings().language).to_owned())?;
+        if let Some(before) = before {
+            let language = service.settings().language;
+            if before != language
+                && let Some(items) = app.try_state::<TrayItems>()
+            {
+                items.localize(language);
+            }
+        }
         serde_json::to_string(&response).map_err(|_| "Ошибка чтения ответа.".into())
     })
     .await
@@ -66,7 +115,8 @@ async fn exchange(
 }
 
 #[tauri::command]
-async fn save_backup(encoded: String) -> Result<bool> {
+async fn save_backup(encoded: String, service: tauri::State<'_, Engine>) -> Result<bool> {
+    let language = service.settings().language;
     if encoded.len() > MAX_BACKUP.div_ceil(3) * 4 {
         return Err("Превышен размер файла.".into());
     }
@@ -78,7 +128,7 @@ async fn save_backup(encoded: String) -> Result<bool> {
             return Err("Неверный формат резервной копии.".into());
         }
         let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Сохранить резервную копию Chuma")
+            .set_title(language.text("Сохранить резервную копию Chuma", "Save Chuma backup"))
             .set_file_name("Chuma.chuma")
             .add_filter("Chuma", &["chuma"])
             .save_file()
@@ -117,13 +167,34 @@ fn show(app: &AppHandle) {
     }
 }
 
+fn tray_labels(language: Language) -> [&'static str; 5] {
+    [
+        language.text("Открыть Chuma", "Open Chuma"),
+        language.text("Подключить выбранный сервер", "Connect to selected server"),
+        language.text("Отключить", "Disconnect"),
+        language.text("Обновить подписки", "Refresh subscriptions"),
+        language.text("Выйти", "Quit"),
+    ]
+}
+
+struct TrayItems([MenuItem<tauri::Wry>; 5]);
+
+impl TrayItems {
+    fn localize(&self, language: Language) {
+        for (item, caption) in self.0.iter().zip(tray_labels(language)) {
+            let _ = item.set_text(caption);
+        }
+    }
+}
+
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let item = |id: &str, title: &str| MenuItem::with_id(app, id, title, true, None::<&str>);
-    let open = item("open", "Открыть Chuma")?;
-    let start = item("connect", "Подключить выбранный сервер")?;
-    let stop = item("disconnect", "Отключить")?;
-    let update = item("refresh", "Обновить подписки")?;
-    let quit = item("quit", "Выйти")?;
+    let titles = tray_labels(app.state::<Engine>().settings().language);
+    let open = item("open", titles[0])?;
+    let start = item("connect", titles[1])?;
+    let stop = item("disconnect", titles[2])?;
+    let update = item("refresh", titles[3])?;
+    let quit = item("quit", titles[4])?;
     let sep = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &start, &stop, &update, &sep, &quit])?;
     TrayIconBuilder::new()
@@ -178,6 +249,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .build(app)?;
+    app.manage(TrayItems([open, start, stop, update, quit]));
     Ok(())
 }
 
@@ -188,9 +260,12 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_autostart::Builder::new().build())
         .setup(|app| {
-            let service = Engine::open_default().map_err(std::io::Error::other)?;
+            let language = initial_language();
+            let service = Engine::open_default_with_language(language)
+                .map_err(|error| std::io::Error::other(error.translated(language).to_owned()))?;
             app.manage(service.clone());
             let has_tray = tray(app.handle()).is_ok();
+
             service.desktop(has_tray, app.autolaunch().is_enabled().ok());
             if !has_tray {
                 service.log(
@@ -219,6 +294,7 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         })
         .invoke_handler(tauri::generate_handler![
             exchange,
+            ui_language,
             save_backup,
             releases::check_app_update,
             releases::install_app_update,
@@ -238,7 +314,10 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 
 fn main() {
     if let Err(error) = run() {
-        let text = format!("Не удалось открыть Chuma.\n{error}");
+        let text = match initial_language() {
+            Language::Russian => format!("Не удалось открыть Chuma.\n{error}"),
+            Language::English => format!("Couldn’t open Chuma.\n{error}"),
+        };
         #[cfg(debug_assertions)]
         eprintln!("{text}");
         rfd::MessageDialog::new()
@@ -246,5 +325,42 @@ fn main() {
             .set_level(rfd::MessageLevel::Error)
             .set_description(text)
             .show();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_run_respects_the_installer_then_windows() {
+        assert_eq!(first_run_language(Some("1033"), 1049), Language::English);
+        assert_eq!(first_run_language(Some("1049"), 1033), Language::Russian);
+        assert_eq!(first_run_language(None, 2057), Language::English);
+        assert_eq!(first_run_language(Some("unknown"), 1049), Language::Russian);
+    }
+
+    #[test]
+    fn tray_actions_keep_the_same_order_in_both_languages() {
+        assert_eq!(
+            tray_labels(Language::English),
+            [
+                "Open Chuma",
+                "Connect to selected server",
+                "Disconnect",
+                "Refresh subscriptions",
+                "Quit"
+            ]
+        );
+        assert_eq!(
+            tray_labels(Language::Russian),
+            [
+                "Открыть Chuma",
+                "Подключить выбранный сервер",
+                "Отключить",
+                "Обновить подписки",
+                "Выйти"
+            ]
+        );
     }
 }

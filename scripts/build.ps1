@@ -63,11 +63,13 @@ try {
         'Chuma.exe' = "$release/chuma.exe"
         'chumactl.exe' = "$release/chumactl.exe"
         'README.md' = 'README.md'
+        'README.en.md' = 'README.en.md'
         'LICENSE' = 'LICENSE'
         'docs/COMPATIBILITY.md' = 'docs/COMPATIBILITY.md'
         'docs/THIRD-PARTY.md' = 'docs/THIRD-PARTY.md'
         'docs/DEVELOPMENT.md' = 'docs/DEVELOPMENT.md'
         'docs/screens/home.png' = 'docs/screens/home.png'
+        'docs/screens/home-en.png' = 'docs/screens/home-en.png'
         'docs/screens/routes.png' = 'docs/screens/routes.png'
     }
     if (Test-Path -LiteralPath $loader) { $files['WebView2Loader.dll'] = $loader }
@@ -94,7 +96,7 @@ try {
         $win = Join-Path $Project "dist/Chuma-$version-windows-x64.zip"
         $src = Join-Path $Project "dist/Chuma-$version-source.zip"
         New-ChumaZip -Directory $output -Names (@($files.Keys) + 'SHA256SUMS.txt') -Prefix 'Chuma' -Output $win
-        $sources = @('Cargo.toml','Cargo.lock','.gitignore','package.json','package-lock.json','LICENSE','README.md')
+        $sources = @('Cargo.toml','Cargo.lock','.gitignore','package.json','package-lock.json','LICENSE','README.md','README.en.md')
         # Limit the allowlist to source files, bundled public artwork, licensed
         # type, test fixtures and notices. No compiled frontend or Tauri output.
         $roots = @('assets','docs','licenses','scripts','qa','crates')

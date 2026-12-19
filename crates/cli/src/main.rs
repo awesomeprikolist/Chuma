@@ -7,57 +7,79 @@ use std::{io::Read, path::PathBuf, sync::mpsc, time::Duration};
 #[derive(Parser)]
 #[command(
     version,
-    about = "Chuma · консольный клиент. Закройте окно приложения перед работой с тем же хранилищем."
+    about = "Chuma · command-line client. Close the app before using the same profile storage.\nChuma · консольный клиент. Закройте окно приложения перед работой с тем же хранилищем."
 )]
 struct Args {
-    #[arg(long, global = true, help = "Отдельный каталог данных")]
+    #[arg(
+        long,
+        global = true,
+        help = "Use a separate data folder / Отдельный каталог данных"
+    )]
     data_dir: Option<PathBuf>,
     #[command(subcommand)]
     command: Action,
 }
 #[derive(Subcommand)]
 enum Action {
-    /// Список серверов, подписок и режим подключения
+    /// Set display language / Выбрать язык интерфейса
+    Language { language: CliLanguage },
+    /// List servers, subscriptions and connection mode / Список серверов, подписок и режим подключения
     List {
         #[arg(long)]
         json: bool,
     },
-    /// Проверить импорт без записи данных
+    /// Preview an import without saving / Проверить импорт без записи данных
     Inspect(Input),
-    /// Импортировать файл или данные из stdin
+    /// Import from a file or stdin / Импортировать файл или данные из stdin
     Import(Input),
-    /// Обновить все подписки или одну группу по идентификатору
+    /// Refresh subscriptions or one group by ID / Обновить все подписки или одну группу по идентификатору
     Update { source: Option<String> },
-    /// Выбрать сервер по идентификатору
+    /// Select a server by ID / Выбрать сервер по идентификатору
     Select { id: String },
-    /// Сменить режим подключения
+    /// Set the connection mode / Сменить режим подключения
     Mode { mode: CliMode },
-    /// Проверить все или выбранные серверы
+    /// Test all or selected servers / Проверить все или выбранные серверы
     Test {
         #[arg(long, value_enum, default_value = "tcp")]
         kind: Kind,
         ids: Vec<String>,
     },
-    /// Запустить выбранный сервер до нажатия Ctrl+C
+    /// Run the selected server until Ctrl+C / Запустить выбранный сервер до нажатия Ctrl+C
     Run { id: Option<String> },
-    /// Проверить доступность ядер и режим хранения
+    /// Check the cores and storage mode / Проверить доступность ядер и режим хранения
     Doctor,
-    /// Проверить конфигурацию TUN, порт и права, без создания адаптера
+    /// Check TUN settings, port and permissions without creating an adapter / Проверить конфигурацию TUN, порт и права, без создания адаптера
     CheckTun,
 }
 #[derive(clap::Args)]
 struct Input {
-    #[arg(help = "Файл с профилями или - для stdin", default_value = "-")]
+    #[arg(
+        help = "File containing profiles, or - for stdin / Файл с профилями или - для stdin",
+        default_value = "-"
+    )]
     file: String,
-    #[arg(long, help = "На входе URL подписки")]
+    #[arg(
+        long,
+        help = "Treat input as a subscription URL / На входе URL подписки"
+    )]
     subscription: bool,
     #[arg(long, default_value = "")]
     name: String,
-    #[arg(long, default_value_t = 0, help = "Интервал обновления, 0 — вручную")]
+    #[arg(
+        long,
+        default_value_t = 0,
+        help = "Refresh interval in hours, 0 for manual / Интервал обновления, 0 — вручную"
+    )]
     hours: u16,
     #[arg(long, default_value = "")]
     agent: String,
 }
+#[derive(Clone, ValueEnum)]
+enum CliLanguage {
+    En,
+    Ru,
+}
+
 #[derive(Clone, ValueEnum)]
 enum Kind {
     Tcp,
@@ -92,13 +114,14 @@ fn read(draft: Input) -> Result<Import> {
     })
 }
 fn list(s: Snapshot) {
+    let lang = s.settings.language;
     println!(
         "{} · 127.0.0.1:{}",
-        s.settings.mode.label(),
+        lang.mode(s.settings.mode),
         s.settings.port
     );
     for g in &s.sources {
-        println!("\n{}  {}  ({})", g.id, g.name, server_count(g.count));
+        println!("\n{}  {}  ({})", g.id, g.name, lang.server_count(g.count));
         for p in s.servers.iter().filter(|v| v.source == g.id) {
             println!(
                 "{} {}  {:16}  {:>10}  {} {}",
@@ -110,8 +133,8 @@ fn list(s: Snapshot) {
                 p.id,
                 p.protocol,
                 match p.latency {
-                    Some(n) if n >= 0 => format!("{n} мс"),
-                    Some(_) => "ошибка".into(),
+                    Some(n) if n >= 0 => format!("{n} {}", lang.text("мс", "ms")),
+                    Some(_) => lang.text("ошибка", "failed").into(),
                     None => "—".into(),
                 },
                 if p.favorite { "★" } else { " " },
@@ -120,7 +143,7 @@ fn list(s: Snapshot) {
         }
     }
 }
-fn run() -> Result<()> {
+fn run(selected: &mut Language) -> Result<()> {
     let args = Args::parse();
     let folder = if let Some(path) = args.data_dir {
         path
@@ -129,8 +152,18 @@ fn run() -> Result<()> {
     };
     let core = chuma_engine::runtime::bundled_dir()?;
     let engine = Engine::open(&folder, &core)?;
+    let lang = engine.settings().language;
+    *selected = lang;
     let commit = matches!(args.command, Action::Import(_));
     match args.command {
+        Action::Language { language } => {
+            let language = match language {
+                CliLanguage::En => Language::English,
+                CliLanguage::Ru => Language::Russian,
+            };
+            engine.handle(Request::SetLanguage(language))?;
+            println!("{}", language.text("Русский", "English"));
+        }
         Action::CheckTun => {
             if let Reply::Text(text) = engine.handle(Request::CheckTun(engine.settings()))? {
                 println!("{text}");
@@ -140,11 +173,13 @@ fn run() -> Result<()> {
             let caps = engine.snapshot().capabilities;
             println!(
                 "Chuma {VERSION}\nsing-box {}\nXray {}\n{}\n{}",
-                caps.core.as_deref().unwrap_or("недоступно"),
+                caps.core
+                    .as_deref()
+                    .unwrap_or(lang.text("недоступно", "unavailable")),
                 if caps.xray {
-                    "доступно"
+                    lang.text("доступно", "available")
                 } else {
-                    "недоступно"
+                    lang.text("недоступно", "unavailable")
                 },
                 caps.vault,
                 folder.display()
@@ -167,10 +202,12 @@ fn run() -> Result<()> {
                 unreachable!()
             };
             println!(
-                "{} · {} · пропущено {} · повторов {}",
+                "{} · {} · {} {} · {} {}",
                 p.name,
-                server_count(p.count),
+                lang.server_count(p.count),
+                lang.text("пропущено", "skipped"),
                 p.skipped,
+                lang.text("повторов", "duplicates"),
                 p.duplicates
             );
             for (method, n) in &p.protocols {
@@ -201,7 +238,7 @@ fn run() -> Result<()> {
                 mode,
                 ..engine.settings()
             }))?;
-            println!("{}", mode.label())
+            println!("{}", lang.mode(mode))
         }
         Action::Test { ids, kind } => {
             let (tx, rx) = mpsc::channel();
@@ -245,15 +282,16 @@ fn run() -> Result<()> {
             }
             engine.start_worker();
             println!(
-                "{} · 127.0.0.1:{} · Ctrl+C для остановки",
-                engine.settings().mode.label(),
-                engine.settings().port
+                "{} · 127.0.0.1:{} · {}",
+                lang.mode(engine.settings().mode),
+                engine.settings().port,
+                lang.text("Ctrl+C для остановки", "Press Ctrl+C to stop")
             );
             let mut last = String::new();
             while rx.recv_timeout(Duration::from_millis(300)).is_err() {
                 let live = engine.live();
                 if live.phase == Phase::Failed {
-                    return Err(live.message);
+                    return Err(live.message.into());
                 }
                 if live.message != last {
                     println!("{}", live.message);
@@ -268,8 +306,13 @@ fn run() -> Result<()> {
 }
 
 fn main() {
-    if let Err(e) = run() {
-        eprintln!("Ошибка. {e}");
+    let mut language = Language::default();
+    if let Err(e) = run(&mut language) {
+        eprintln!(
+            "{} {}",
+            language.text("Ошибка.", "Error."),
+            e.translated(language)
+        );
         std::process::exit(1)
     }
 }

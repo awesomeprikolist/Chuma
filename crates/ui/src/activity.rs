@@ -3,6 +3,7 @@ use super::*;
 pub(super) const CHART_SECONDS: u64 = 120;
 impl App {
     pub(super) fn journal(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
         let filter = self.log_filter.to_lowercase();
         let events: Vec<_> = self
             .data
@@ -20,38 +21,39 @@ impl App {
             .collect();
         let text = events
             .iter()
-            .map(|e| format!("[{}] {}", when(e.time), e.text))
+            .map(|e| format!("[{}] {}", when(lang, e.time), e.text))
             .collect::<Vec<_>>()
             .join("\n");
         let tools = html! {<>
-            if !events.is_empty(){{copy_button(ctx,text,"Копировать")}}
-            <button type="button" class="button secondary" disabled={self.data.events.is_empty()} onclick={cmd(ctx,Request::ClearEvents,After::Stay)}>{icon("trash-2")}{"Очистить"}</button>
+            if !events.is_empty(){{copy_button(ctx,text,lang.copy())}}
+            <button type="button" class="button secondary" disabled={self.data.events.is_empty()} onclick={cmd(ctx,Request::ClearEvents,After::Stay)}>{icon("trash-2")}{lang.clear()}</button>
         </>};
         html! {<>
             {self.header(tools)}
             <div class="log-filters">
-                <label class="input-icon field-search">{icon("search")}<input type="search" placeholder="Поиск по событиям" aria-label="Поиск по событиям" value={self.log_filter.clone()}
+                <label class="input-icon field-search">{icon("search")}<input type="search" placeholder={lang.search_events()} aria-label={lang.search_events()} value={self.log_filter.clone()}
                     oninput={ctx.link().callback(|e|edit(move|a|a.log_filter=int_value(e)))}/></label>
-                <select class="input" aria-label="Уровень события" onchange={ctx.link().callback(|e|edit(move|a|a.log_level=value(e)))}>
-                    {for [("","Все события"),("info","Информация"),("warn","Предупреждения"),("error","Ошибки")].into_iter().map(|(key,title)|html!{
+                <select class="input" aria-label={lang.event_level()} onchange={ctx.link().callback(|e|edit(move|a|a.log_level=value(e)))}>
+                    {for [("",lang.all_events()),("info",lang.information()),("warn",lang.warnings()),("error",lang.errors())].into_iter().map(|(key,title)|html!{
                         <option selected={self.log_level==key} value={key}>{title}</option>
                     })}
                 </select>
             </div>
             <div class="log surface">
-                if events.is_empty(){{hint("Событий нет","Записи появляются при подключении, обновлении подписок и проверке серверов.","history")}}
+                if events.is_empty(){{hint(lang.no_events(),lang.events_hint(),"history")}}
                 {for events.iter().map(|e|{
-                    let (l,name)=match e.level{Severity::Info=>("info","Событие"),Severity::Warn=>("warn","Внимание"),Severity::Error=>("error","Ошибка")};
-                    html!{<div class="event"><time title={when(e.time)}>{short_time(e.time)}</time><span class={l}>{name}</span><span>{&e.text}</span></div>}
+                    let (l,name)=match e.level{Severity::Info=>("info",lang.event()),Severity::Warn=>("warn",lang.warning()),Severity::Error=>("error",lang.error())};
+                    html!{<div class="event"><time title={when(lang, e.time)}>{short_time(e.time)}</time><span class={l}>{name}</span><span>{&e.text}</span></div>}
                 })}
             </div>
-            <p class="footnote">{"Последние 250 событий текущего запуска. Журнал хранится в памяти."}</p>
+            <p class="footnote">{lang.log_hint()}</p>
         </>}
     }
     pub(super) fn traffic(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
         let live = &self.live;
         let tools = if live.running() {
-            html! {<button class="button secondary" type="button" onclick={cmd(ctx,Request::Verify,After::Stay)} disabled={self.pending}>{loading(self.pending,"gauge")}{"Проверить связь"}</button>}
+            html! {<button class="button secondary" type="button" onclick={cmd(ctx,Request::Verify,After::Stay)} disabled={self.pending}>{loading(self.pending,"gauge")}{lang.check_connection()}</button>}
         } else {
             html! {}
         };
@@ -97,43 +99,43 @@ impl App {
                             y2={if current{"21"}else if major{"17"}else{"12"}}/>}
                     })}
                 </svg>
-                <div class="session-time"><span>{"Время сеанса"}</span><strong>{duration(live.elapsed)}</strong>
-                    <span>{format!("Соединений — {}",live.connections)}</span>
+                <div class="session-time"><span>{lang.session_time()}</span><strong>{duration(live.elapsed)}</strong>
+                    <span>{lang.connections(live.connections)}</span>
                 </div>
             </div>
         };
         let meter = |name: &str, ico: &str, rate: u64, total: u64| {
             html! {
-                <div class="meter"><div>{icon(ico)}{name.to_owned()}</div><strong>{bytes(rate)}<small>{"/с"}</small></strong><span>{format!("Всего {}",bytes(total))}</span></div>
+                <div class="meter"><div>{icon(ico)}{name.to_owned()}</div><strong>{lang.bytes(rate)}<small>{lang.per_second()}</small></strong><span>{lang.total(lang.bytes(total))}</span></div>
             }
         };
         html! {<>
             {self.header(tools)}
             <div class="traffic surface">
                 {dial}
-                <div class="meter-row">{meter("Получено","arrow-down",live.down_rate,live.download)}
-                    {meter("Отправлено","arrow-up",live.up_rate,live.upload)}
+                <div class="meter-row">{meter(lang.received(),"arrow-down",live.down_rate,live.download)}
+                    {meter(lang.sent(),"arrow-up",live.up_rate,live.upload)}
                 </div>
                 <div class="graph">
-                    <div class="graph-label">{format!("{}/с",bytes(peak))}</div>
-                    <svg class="graph-svg" viewBox="0 0 900 204" preserveAspectRatio="none" aria-label="Скорость за последние две минуты" role="img">
+                    <div class="graph-label">{lang.rate(lang.bytes(peak))}</div>
+                    <svg class="graph-svg" viewBox="0 0 900 204" preserveAspectRatio="none" aria-label={lang.speed_chart()} role="img">
                         {for (0..5).map(|i|html!{<line class="axis" x1="0" x2="900" y1={(i*50).to_string()} y2={(i*50).to_string()}/>})}
                         if live.running(){
                             <path class="chart-down" d={line(true)}/>
                             <path class="chart-up" d={line(false)}/>
                         }
                     </svg>
-                    if !live.running(){<div class="graph-empty">{"График появится после подключения"}</div>}
-                    <div class="axis-labels"><span>{"2 мин назад"}</span><span>{"1 мин"}</span><span>{"Сейчас"}</span></div>
+                    if !live.running(){<div class="graph-empty">{lang.chart_hint()}</div>}
+                    <div class="axis-labels"><span>{lang.two_minutes_ago()}</span><span>{lang.one_minute()}</span><span>{lang.now()}</span></div>
                 </div>
             </div>
-            <div class="section-title"><h2>{"Сеанс"}</h2></div>
+            <div class="section-title"><h2>{lang.session()}</h2></div>
             <div class="surface fields">
-                {field_row("Сервер","",html!{<span>{self.live.server.as_deref().and_then(|id|self.data.server(id)).map(server_name).unwrap_or_else(||"Нет подключения".into())}</span>})}
-                {field_row("Режим","",html!{<span>{self.data.settings.mode.label()}</span>})}
-                {field_row("Профиль маршрутов","",html!{<span>{self.data.routing.active().map(|r|r.name.clone()).unwrap_or_default()}</span>})}
+                {field_row(lang.server(),"",html!{<span>{self.live.server.as_deref().and_then(|id|self.data.server(id)).map(server_name).unwrap_or_else(||lang.no_connection().into())}</span>})}
+                {field_row(lang.mode_label(),"",html!{<span>{lang.mode(self.data.settings.mode)}</span>})}
+                {field_row(lang.routing_profile(),"",html!{<span>{self.data.routing.active().map(|r|r.display_name(lang).to_owned()).unwrap_or_default()}</span>})}
             </div>
-            <p class="footnote">{"Счётчики относятся к текущему процессу sing-box. Расход по тарифу указан в «Источниках», если провайдер передаёт эти данные."}</p>
+            <p class="footnote">{lang.usage_hint()}</p>
         </>}
     }
 }

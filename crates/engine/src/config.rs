@@ -57,14 +57,26 @@ pub fn validate_routing(routes: &Routing) -> Result<()> {
             if list.len() > 512 {
                 return Err("В каждом режиме доступно до 512 правил.".into());
             }
-            let direction = if mode == Policy::Proxy {
-                "через прокси"
-            } else {
-                "напрямую"
-            };
             for (i, r) in list.iter().enumerate() {
                 rule(r).map_err(|e| {
-                    format!("«{}», {direction}, правило {}. {e}", route.name, i + 1)
+                    crate::Diagnostic::format(|language| {
+                        let direction = if mode == Policy::Proxy {
+                            language.text("через прокси", "via proxy")
+                        } else {
+                            language.text("напрямую", "direct")
+                        };
+                        let name = route.display_name(language);
+                        let number = i + 1;
+                        let detail = e.translated(language);
+                        match language {
+                            Language::Russian => {
+                                format!("«{name}», {direction}, правило {number}. {detail}")
+                            }
+                            Language::English => {
+                                format!("“{name}”, {direction}, rule {number}. {detail}")
+                            }
+                        }
+                    })
                 })?;
             }
         }

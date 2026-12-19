@@ -33,6 +33,17 @@
     text-align:center;margin:0;padding:0;
 }
 .quick-url{margin-top:clamp(12px,1.9vh,24px)}
+.welcome-language {
+    position:absolute;top:15px;right:17px;display:inline-flex;align-items:center;
+    justify-content:center;gap:6px;min-width:56px;min-height:32px;
+    color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.025em;border-radius:24px;
+}
+.welcome-language .icon{width:15px;height:15px}
+.welcome-language:hover,.welcome-language:focus-visible{color:var(--color);background:var(--hover)}
+@media (max-width:380px),(max-height:620px){
+    .welcome-language{right:12px;top:10px;min-width:46px}
+    .welcome-language .icon{display:none}
+}
 .reopen-sources{display:flex;margin:14px auto 0}
 .quick-url>label {display:block;margin-left:12px;font-size:13px;font-weight:550;color:var(--color)}
 .address-entry{

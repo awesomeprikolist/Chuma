@@ -207,13 +207,16 @@ pub struct Parsed {
     pub profiles: Vec<Profile>,
     pub skipped: usize,
     pub duplicates: usize,
-    pub warnings: Vec<String>,
+    pub warnings: Vec<crate::Diagnostic>,
     seen: HashSet<[u8; 32]>,
 }
 impl Parsed {
     fn push(&mut self, entry: Result<Profile>) -> Result<()> {
         if self.profiles.len() + self.skipped + self.duplicates >= MAX_NODES {
-            return Err(format!("В одной группе допустимо до {MAX_NODES} записей."));
+            return Err(crate::Diagnostic::Formatted {
+                ru: format!("В одной группе допустимо до {MAX_NODES} записей."),
+                en: format!("A group can contain up to {MAX_NODES} entries."),
+            });
         }
         match entry {
             Ok(p) if self.seen.insert(p.fingerprint()) => {
@@ -227,7 +230,7 @@ impl Parsed {
         }
         Ok(())
     }
-    fn warn(&mut self, message: String) {
+    fn warn(&mut self, message: crate::Diagnostic) {
         if self.warnings.len() < 6 && !self.warnings.contains(&message) {
             self.warnings.push(message);
         }
@@ -311,9 +314,7 @@ fn parse_inner(input: &str, out: &mut Parsed, depth: usize) -> Result<()> {
     if input.starts_with(['[', '{']) {
         let docs = serde_json::Deserializer::from_str(input).into_iter::<Value>();
         for doc in docs {
-            let v = doc.map_err(|e| {
-                format!("Ошибка JSON в строке {}, столбец {}.", e.line(), e.column())
-            })?;
+            let v = doc.map_err(|e| crate::Diagnostic::json(e.line(), e.column()))?;
             formats::json_import(&v, out, depth + 1)?;
         }
         return Ok(());

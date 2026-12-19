@@ -12,6 +12,7 @@ extern "C" {
     #[wasm_bindgen(catch,js_name=chumaInstallUpdate)]
     async fn install_app_update(
         version: &str,
+        disconnect_server: Option<String>,
         progress: &js_sys::Function,
     ) -> Result<JsValue, JsValue>;
     #[wasm_bindgen(catch,js_name=chumaClipboard)]
@@ -33,9 +34,13 @@ pub async fn check_update() -> Result<Option<String>, String> {
                 .unwrap_or_else(|| "Ошибка проверки обновлений.".into())
         })
 }
-pub async fn install_update(version: &str, progress: yew::Callback<u8>) -> Result<(), String> {
+pub async fn install_update(
+    version: &str,
+    disconnect_server: Option<String>,
+    progress: yew::Callback<u8>,
+) -> Result<(), String> {
     let cb = Closure::<dyn FnMut(u8)>::new(move |n| progress.emit(n));
-    let result = install_app_update(version, cb.as_ref().unchecked_ref()).await;
+    let result = install_app_update(version, disconnect_server, cb.as_ref().unchecked_ref()).await;
     drop(cb);
     result.map(|_| ()).map_err(|e| {
         e.as_string()

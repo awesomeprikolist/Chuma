@@ -2,6 +2,8 @@
 import {setup} from './harness.mjs';
 import assert from 'node:assert/strict';
 const {page,seed,nav,finish,errors}=await setup();
+const english=process.argv.includes('--english');
+const label=(ru,en)=>english?en:ru;
 const widths=[320,360,390,519,521,580,630,699,701,740,768,780,781,800,860,898,899,920,960,1030,1031,1060,1100,1101,1120,1140,1141,1178,1179,1180,1240,1400,1536,1920];
 let tested=0;
 try{
@@ -17,7 +19,7 @@ try{
           let l=rect(q(a)),r=rect(q(b));
           if(l?.width&&r?.width&&l.right>r.left+1&&l.bottom>r.top+1)result.push([a,b,'overlap',Math.round(l.right-r.left)]);
         }
-        for(const el of document.querySelectorAll('.dock,.dock nav,.nav,.tools,.tools .actions,#workspace,.server-grid,.modal-body,.tabs,.head-tools,.field-row,.field-control,.page-title,.group-card,.session-dial,.hero-actions,.body,.frontispiece,.app-choice,.app-picker,.rules-title,.route-base,.rule-row,.app-search')){
+        for(const el of document.querySelectorAll('.dock,.dock nav,.nav,.settings-bar,.locale-picker,.locale-field,.tools,.tools .actions,#workspace,.server-grid,.modal-body,.tabs,.head-tools,.field-row,.field-control,.page-title,.group-card,.session-dial,.hero-actions,.body,.frontispiece,.app-choice,.app-picker,.rules-title,.route-base,.rule-row,.app-search')){
           if(el.scrollWidth>el.clientWidth+3)result.push([el.className,el.scrollWidth-el.clientWidth]);
         }
         const dock=rect(q('.dock')), brand=rect(q('.brand span')), hero=rect(q('.hero')), actions=rect(q('.hero-actions'));
@@ -32,11 +34,15 @@ try{
     }
   };
   await page.waitForSelector('.welcome');
+  if(english) {
+    await page.getByRole('button',{name:'Switch to English'}).click();
+    await page.waitForSelector('html[lang="en"]');
+  }
   await examine('welcome');
   await page.locator('#quick-url').fill('https://example.org/subscription');
   await examine('welcome-link');
   await page.locator('#quick-url').fill('');
-  await seed();
+  await seed(english);
   await examine('main');
   // Some rows can initially be below the scrollport. The last row must
   // be reachable with keyboard focus and the mouse, above the sticky menu.
@@ -60,26 +66,26 @@ try{
   await page.locator('.source-button').click();
   await examine('sources',subsets);
   await page.keyboard.press('Escape');
-  for(const name of ['Маршруты','Настройки','Трафик','Журнал']){
+  for(const name of english?['Routes','Settings','Traffic','Log']:['Маршруты','Настройки','Трафик','Журнал']){
     await nav(name);
     await examine(name,subsets);
-    if(name==='Маршруты'){
-      await page.getByRole('button',{name:'Приложения',exact:true}).click();
+    if(name===label('Маршруты','Routes')){
+      await page.getByRole('button',{name:label('Приложения','Apps'),exact:true}).click();
       await page.locator('.app-choice').first().click();
       await examine('app-picker',subsets);
-      await page.getByRole('dialog').getByRole('button',{name:'Добавить',exact:true}).click();
+      await page.getByRole('dialog').getByRole('button',{name:label('Добавить','Add'),exact:true}).click();
       await page.locator('.rule-row').first().waitFor();
       await examine('routes-edited',subsets);
-      await page.getByRole('button',{name:'Напрямую',exact:true}).click();
+      await page.getByRole('button',{name:label('Напрямую','Direct'),exact:true}).click();
       await examine('routes-direct',subsets);
-      await page.getByRole('button',{name:'IP-адреса',exact:true}).click();
+      await page.getByRole('button',{name:label('IP-адреса','IP addresses'),exact:true}).click();
       await page.getByRole('dialog').locator('textarea').fill('192.0.2.5, 2001:db8::/32');
       await examine('ip-editor',subsets);
-      await page.getByRole('dialog').getByRole('button',{name:'Добавить',exact:true}).click();
+      await page.getByRole('dialog').getByRole('button',{name:label('Добавить','Add'),exact:true}).click();
       await page.locator('.rule-row').first().waitFor();
       await examine('routes-both-lists',subsets);
     }
   }
-  console.log(tested,'layouts checked.');
+  console.log(tested,english?'English':'Russian','layouts checked.');
   assert.equal(await page.locator('.dock nav button').count(),5);
 } finally {await finish()}

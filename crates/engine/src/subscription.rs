@@ -37,7 +37,7 @@ pub struct Group {
     pub agent: String,
     pub usage: Option<Usage>,
     pub skipped: usize,
-    pub last_error: Option<String>,
+    pub last_error: Option<crate::Diagnostic>,
     pub profiles: Vec<Profile>,
 }
 impl Group {
@@ -57,6 +57,9 @@ impl Group {
         }
     }
     pub fn info(&self, mask: bool) -> Source {
+        self.info_in(mask, Language::Russian)
+    }
+    pub(crate) fn info_in(&self, mask: bool, language: Language) -> Source {
         let host = self.url.as_deref().and_then(|u| source_host(u, false));
         let mut name = self.name.clone();
         if mask {
@@ -79,7 +82,10 @@ impl Group {
             usage: self.usage.clone(),
             count: self.profiles.len(),
             skipped: self.skipped,
-            last_error: self.last_error.clone(),
+            last_error: self
+                .last_error
+                .as_ref()
+                .map(|e| e.translated(language).to_owned()),
         }
     }
     pub fn due(&self, t: u64) -> bool {
@@ -342,10 +348,7 @@ fn direct(url: Url, agent: &str, proxy: Option<u16>) -> Result<Download> {
         );
     }
     if !response.status().is_success() {
-        return Err(format!(
-            "Сервер подписки вернул HTTP {}.",
-            response.status().as_u16()
-        ));
+        return Err(crate::Diagnostic::http(response.status().as_u16()));
     }
     if response
         .content_length()
@@ -384,6 +387,14 @@ fn download(headers: &HeaderMap, bytes: Vec<u8>) -> Result<Download> {
 }
 
 pub fn prepare(draft: Import, proxy: Option<u16>) -> Result<Prepared> {
+    prepare_in(draft, proxy, Language::Russian)
+}
+
+pub(crate) fn prepare_in(
+    draft: Import,
+    proxy: Option<u16>,
+    language: Language,
+) -> Result<Prepared> {
     validate_agent(&draft.agent)?;
     if draft.refresh_hours > 720 && draft.refresh_hours != u16::MAX {
         return Err("Период обновления не может превышать 720 часов.".into());
@@ -405,8 +416,11 @@ pub fn prepare(draft: Import, proxy: Option<u16>) -> Result<Prepared> {
             group.name = if !suggested.trim().is_empty() {
                 label(&suggested)?
             } else {
-                dl.name
-                    .unwrap_or_else(|| u.host_str().unwrap_or("Подписка").to_string())
+                dl.name.unwrap_or_else(|| {
+                    u.host_str()
+                        .unwrap_or(language.text("Подписка", "Subscription"))
+                        .to_string()
+                })
             }
         }
         group.url = Some(u.to_string());
@@ -432,7 +446,7 @@ pub fn prepare(draft: Import, proxy: Option<u16>) -> Result<Prepared> {
         group.name = if profiles.len() == 1 {
             profiles[0].name.clone()
         } else {
-            "Локальные серверы".into()
+            language.text("Локальные серверы", "Local servers").into()
         }
     }
     if group.url.as_ref().is_some_and(|s| s.starts_with("http://")) {
@@ -453,7 +467,10 @@ pub fn prepare(draft: Import, proxy: Option<u16>) -> Result<Prepared> {
         duplicates,
         protocols: protocols.into_iter().collect(),
         sample: profiles.iter().take(6).map(|p| p.name.clone()).collect(),
-        warnings,
+        warnings: warnings
+            .iter()
+            .map(|e| e.translated(language).to_owned())
+            .collect(),
         usage: group.usage.clone(),
     };
     group.profiles = profiles;

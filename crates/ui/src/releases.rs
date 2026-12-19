@@ -5,6 +5,7 @@ use super::*;
 #[derive(Default)]
 pub(super) struct Releases {
     pub available: Option<String>,
+    pub offer_pending: bool,
     checking: bool,
     checked: bool,
     error: Option<String>,
@@ -19,13 +20,32 @@ pub(super) enum Action {
 }
 
 impl App {
+    // Keep an offer pending while another task owns the window. Opening the
+    // dialog (including via Settings) consumes it for this version and session.
+    pub(super) fn offer_update(&mut self) -> bool {
+        if !self.releases.offer_pending
+            || !self.ready
+            || self.dialog != Dialog::None
+            || self.pending
+            || self.clipboard_pending
+            || self.drag
+            || doc().hidden()
+            || self.notice.as_ref().is_some_and(|n| n.error)
+            || self.update_blocker().is_some()
+        {
+            return false;
+        }
+        self.open(Dialog::Release);
+        true
+    }
+
     pub(super) fn release_action(&mut self, ctx: &Ctx, action: Action) -> bool {
         let link = ctx.link().clone();
         match action {
             Action::Check(manual) => {
                 if self.releases.checking
                     || self.releases.progress.is_some()
-                    || (!manual && self.dialog == Dialog::Release)
+                    || self.dialog == Dialog::Release
                 {
                     return false;
                 }
@@ -46,15 +66,11 @@ impl App {
                     }
                     Ok(version) => {
                         self.releases.checked = true;
-                        if let Some(v) = &version
-                            && self.releases.available != version
-                            && !manual
-                            && self.page != Page::Settings
-                            && self.dialog == Dialog::None
-                        {
-                            self.notify(ctx, format!("В настройках доступна Chuma {v}."), false);
+                        if self.releases.available != version || manual {
+                            self.releases.offer_pending = version.is_some();
                         }
                         self.releases.available = version;
+                        self.offer_update();
                     }
                 }
             }
@@ -69,9 +85,16 @@ impl App {
                 self.pending = true;
                 self.error.clear();
                 self.releases.progress = Some(0);
+                let disconnect_server = if self.live.running() {
+                    self.live.server.clone()
+                } else {
+                    None
+                };
                 let progress = link.callback(|n| Msg::Release(Action::Progress(n)));
                 spawn_local(async move {
-                    if let Err(e) = bridge::install_update(&version, progress).await {
+                    if let Err(e) =
+                        bridge::install_update(&version, disconnect_server, progress).await
+                    {
                         link.send_message(Msg::Release(Action::Failed(e)));
                     }
                 });
@@ -92,44 +115,45 @@ impl App {
     }
 
     fn update_blocker(&self) -> Option<&'static str> {
-        if self.live.running() || self.live.busy() {
-            Some("Перед установкой отключитесь от сервера.")
+        let lang = self.lang();
+        if self.live.busy() || (self.live.running() && self.live.server.is_none()) {
+            Some(lang.wait_for_connection())
         } else if self.live.test.is_some() || !self.live.updating.is_empty() || self.updating {
-            Some("Дождитесь окончания проверок и обновления подписок.")
+            Some(lang.wait_for_tests())
         } else if self.route_dirty
-            || self.settings != self.data.settings
-            || self.port != self.settings.port.to_string()
-            || self.mtu != self.settings.mtu.to_string()
+            || (self.page == Page::Settings && self.settings_dirty())
+            || !self.link.trim().is_empty()
         {
-            Some("Сохраните или отмените незавершённые изменения перед установкой.")
+            Some(lang.save_before_update())
         } else {
             None
         }
     }
 
     pub(super) fn update_row(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
         let r = &self.releases;
         let mut detail = if r.checked {
-            "Установлена последняя версия.".to_owned()
+            lang.up_to_date().to_owned()
         } else {
-            "Проверка при запуске и каждые 4 часа.".to_owned()
+            lang.update_schedule().to_owned()
         };
         if let Some(version) = &r.available {
-            detail = format!("Доступна версия {version}.");
+            detail = lang.new_version(version);
         }
         if let Some(message) = &r.error {
-            detail = message.clone();
+            detail = strings::feedback(lang, message).to_owned();
         }
         if r.checking {
-            detail = "Проверяем новые версии на GitHub…".into();
+            detail = lang.checking_updates().into();
         }
         let button = if r.available.is_some() {
             html! {<button class="button primary compact" type="button" disabled={self.pending||r.checking}
-            onclick={open(ctx,Dialog::Release)}>{icon("download")}{"Обновить"}</button>}
+            onclick={open(ctx,Dialog::Release)}>{icon("download")}{lang.update()}</button>}
         } else {
             html! {<button class="button secondary compact" type="button" disabled={r.checking||self.pending}
                 onclick={ctx.link().callback(|_|Msg::Release(Action::Check(true)))}>
-                {loading(r.checking,"refresh-cw")}{"Проверить обновления"}
+                {loading(r.checking,"refresh-cw")}{lang.check_updates()}
             </button>}
         };
         html! {<div class="surface fields app-release" aria-live="polite">
@@ -138,22 +162,24 @@ impl App {
     }
 
     pub(super) fn update_dialog(&self, ctx: &Ctx) -> Html {
-        let version = self.releases.available.as_deref().unwrap_or_default();
+        let lang = self.lang();
         let blocker = self.update_blocker();
         html! {<div class="stack">
-            <p class="lead">{format!("Chuma {version} загрузится с GitHub. После проверки подписи приложение установит обновление и перезапустится. Подписки и настройки сохранятся.")}</p>
+            <p class="lead">{lang.update_details()}</p>
             if let Some(percent)=self.releases.progress {
                 <div role="status" class="stack">
-                    <span>{if percent>=100 {"Запускаем установщик…".to_string()}else if percent==0{"Начинаем загрузку…".to_string()}else{format!("Загрузка · {percent}%")}}</span>
+                    <span>{if percent>=100 {lang.launching_installer().to_string()}else if percent==0{lang.starting_download().to_string()}else{lang.downloading(percent)}}</span>
                     <div class="progress"><div style={format!("width:{percent}%")}/></div>
                 </div>
             } else if let Some(reason)=blocker {
                 <div class="info-line">{icon("info")}<span>{reason}</span></div>
+            } else if self.live.running() {
+                <div class="info-line">{icon("info")}<span>{lang.disconnect_notice()}</span></div>
             }
             <div class="buttons">
-                <button class="button secondary" type="button" disabled={self.pending} onclick={ctx.link().callback(|_|Msg::Close)}>{"Позже"}</button>
-                <button class="button primary" type="button" disabled={self.pending||blocker.is_some()||version.is_empty()}
-                    onclick={ctx.link().callback(|_|Msg::Release(Action::Install))}>{loading(self.pending,"download")}{"Установить и перезапустить"}</button>
+                <button class="button secondary" type="button" data-focus="" disabled={self.pending} onclick={ctx.link().callback(|_|Msg::Close)}>{lang.later()}</button>
+                <button class="button primary" type="button" disabled={self.pending||blocker.is_some()||self.releases.available.is_none()}
+                    onclick={ctx.link().callback(|_|Msg::Release(Action::Install))}>{loading(self.pending,"download")}{if self.live.running(){lang.disconnect_and_update()}else{lang.update_now()}}</button>
             </div>
         </div>}
     }

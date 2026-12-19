@@ -396,8 +396,7 @@ fn listen(
                     hops += 1;
                     if !allowed(&dest, &target) || hops > 6 {
                         args.SetCancel(true)?;
-                        let _ =
-                            cancel.send(Err(if hops > 6 { FAILED } else { BLOCKED }.to_owned()));
+                        let _ = cancel.send(Err(if hops > 6 { FAILED } else { BLOCKED }.into()));
                     }
                 }
                 Ok(())
@@ -423,7 +422,7 @@ fn listen(
                         return Ok(());
                     }
                     if !(200..300).contains(&status) {
-                        let _ = out.send(Err(format!("Сервер подписки вернул HTTP {status}.")));
+                        let _ = out.send(Err(crate::Diagnostic::http(status as u16)));
                         return Ok(());
                     }
                     let headers = response_headers(&response.Headers()?);
@@ -434,7 +433,7 @@ fn listen(
                         .and_then(|v| v.to_str().ok()?.parse::<u64>().ok())
                         .is_some_and(|n| n > MAX_INPUT as u64)
                     {
-                        let _ = out.send(Err(LARGE.to_owned()));
+                        let _ = out.send(Err(LARGE.into()));
                         return Ok(());
                     }
                     let result = out.clone();
@@ -444,7 +443,7 @@ fn listen(
                                 let body = status
                                     .ok()
                                     .and(stream)
-                                    .ok_or_else(|| FAILED.to_string())
+                                    .ok_or_else(|| crate::Diagnostic::from(FAILED))
                                     .and_then(|s| read_body(s, &headers));
                                 if matches!(&body,Ok(data) if super::is_page(&data.body)) {
                                     return Ok(());

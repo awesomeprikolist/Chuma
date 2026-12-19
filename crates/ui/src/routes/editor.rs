@@ -111,6 +111,7 @@ impl App {
     }
 
     fn applications_ui(&self, ctx: &Ctx, r: &Rule) -> Html {
+        let lang = self.lang();
         let apps = &self.form.apps;
         let searching = apps.search.trim().to_lowercase();
         let filtered: Vec<_> = apps
@@ -141,22 +142,22 @@ impl App {
             <div class="app-search">
                 <label class="input-icon">{icon("search")}
                     <input type="search" data-focus="true" autocomplete="off" spellcheck="false" maxlength="8192"
-                        onkeydown={on_enter} title="Введите одно или несколько имён через запятую и нажмите Enter"
-                        placeholder="Поиск или имя программы.exe" aria-label="Поиск приложений" value={apps.search.clone()}
+                        onkeydown={on_enter} title={lang.add_by_name_hint()}
+                        placeholder={lang.app_search_placeholder()} aria-label={lang.search_apps()} value={apps.search.clone()}
                         oninput={ctx.link().callback(|e|edit(move|a|a.form.apps.search=int_value(e)))}/>
                 </label>
-                <button type="button" class="button secondary" disabled={busy} onclick={ctx.link().callback(|_|Msg::LoadApps(true))}>{icon("folder-open")}{"Выбрать .exe"}</button>
+                <button type="button" class="button secondary" disabled={busy} onclick={ctx.link().callback(|_|Msg::LoadApps(true))}>{icon("folder-open")}{lang.choose_exe()}</button>
             </div>
             if !selected.is_empty(){
                 <div class="app-chips">
                     {for selected.iter().map(|name|html!{
-                        <button class="filter-chip" type="button" aria-label={format!("Убрать {name}")} onclick={toggle(name,false)}><span>{*name}</span>{icon("x")}</button>
+                        <button class="filter-chip" type="button" aria-label={lang.remove_named(name)} onclick={toggle(name,false)}><span>{*name}</span>{icon("x")}</button>
                     })}
                 </div>
             }
             <div class="between apps-label">
-                <span>{"Открытые приложения"}</span>
-                <button class="text-btn" type="button" onclick={ctx.link().callback(|_|Msg::LoadApps(false))} disabled={busy}>{loading(busy,"refresh-cw")}{"Обновить"}</button>
+                <span>{lang.running_apps()}</span>
+                <button class="text-btn" type="button" onclick={ctx.link().callback(|_|Msg::LoadApps(false))} disabled={busy}>{loading(busy,"refresh-cw")}{lang.update()}</button>
             </div>
             <div class="app-choices">
                 {for filtered.iter().map(|name|{
@@ -170,19 +171,20 @@ impl App {
                 })}
                 if !searching.is_empty() && !apps.names.iter().any(|s|s.eq_ignore_ascii_case(&searching)){
                     <button class="app-choice manual-choice" type="button" onclick={add_custom}>
-                        {icon("plus")}<span>{format!("Добавить «{}» по имени",apps.search.trim())}</span>
+                        {icon("plus")}<span>{lang.add_named(apps.search.trim())}</span>
                     </button>
                 }else if filtered.is_empty() && !busy{
-                    <span class="footnote">{"Откройте приложение, укажите имя или выберите файл."}</span>
+                    <span class="footnote">{lang.no_apps()}</span>
                 }
             </div>
-            <p class="footnote">{"Правило действует для всех процессов с этим именем."}
-                if self.data.settings.mode!=Mode::Tun {{" Для программ без поддержки прокси используйте VPN · TUN."}}
+            <p class="footnote">{lang.process_hint()}
+                if self.data.settings.mode!=Mode::Tun {{lang.tun_hint()}}
             </p>
         </div>}
     }
 
     pub(crate) fn rule_form(&self, ctx: &Ctx, i: Option<usize>) -> Html {
+        let lang = self.lang();
         let Some(r) = &self.form.rule else {
             return html! {};
         };
@@ -213,11 +215,11 @@ impl App {
         });
         let (label, placeholder) = match r.kind {
             RuleKind::Suffix | RuleKind::Domain => {
-                ("Домены или ссылки", "example.org, https://example.net/page")
+                (lang.domains(), "example.org, https://example.net/page")
             }
-            RuleKind::Keyword => ("Фрагменты доменов", "cdn, media"),
-            RuleKind::Port => ("Порты и диапазоны", "443, 8000-8100"),
-            RuleKind::Cidr => ("IP-адреса и подсети", "192.168.0.0/16"),
+            RuleKind::Keyword => (lang.keywords(), "cdn, media"),
+            RuleKind::Port => (lang.port_ranges(), "443, 8000-8100"),
+            RuleKind::Cidr => (lang.subnets(), "192.168.0.0/16"),
             _ => ("", ""),
         };
         let protocol = |name: &'static str| {
@@ -230,27 +232,27 @@ impl App {
         let submit = cmd(ctx, Request::NormalizeRule(r.clone()), After::Rule(i));
         html! {<div class="stack">
             <div class="two-col">
-                <label class="field"><span>{"Условие"}</span><select class="input" aria-label="Условие" onchange={kind_change}>
-                    {for kinds.into_iter().enumerate().map(|(i,k)|html!{<option value={i.to_string()} selected={r.kind==k}>{rule_name(k)}</option>})}
+                <label class="field"><span>{lang.condition()}</span><select class="input" aria-label={lang.condition()} onchange={kind_change}>
+                    {for kinds.into_iter().enumerate().map(|(i,k)|html!{<option value={i.to_string()} selected={r.kind==k}>{rule_name(lang, k)}</option>})}
                 </select></label>
-                <label class="field"><span>{"Действие"}</span><select class="input" aria-label="Действие" onchange={policy_change}>{policies(r.policy)}</select></label>
+                <label class="field"><span>{lang.action()}</span><select class="input" aria-label={lang.action()} onchange={policy_change}>{policies(lang, r.policy)}</select></label>
             </div>
             if r.kind==RuleKind::Process{
                 {self.applications_ui(ctx,r)}
             }else if r.kind==RuleKind::Network{
-                <div role="group" aria-label="Протоколы" class="tabs transport-tabs">{protocol("tcp")}{protocol("udp")}</div>
+                <div role="group" aria-label={lang.protocols()} class="tabs transport-tabs">{protocol("tcp")}{protocol("udp")}</div>
             }else{
                 <label class="field"><span>{label}</span>
                     <textarea class="input code" data-focus="true" rows="4" {placeholder} spellcheck="false" value={r.values.clone()}
                         oninput={ctx.link().callback(|e|edit(move|a|if let Some(r)=&mut a.form.rule{r.values=text_value(e);a.error.clear()}))}/>
-                    <small class="dim">{"По одному в строке или через запятую."}
-                        if matches!(r.kind,RuleKind::Suffix|RuleKind::Domain){{" Из ссылок сохранится только домен."}}
+                    <small class="dim">{lang.values_hint()}
+                        if matches!(r.kind,RuleKind::Suffix|RuleKind::Domain){{lang.domains_hint()}}
                     </small>
                 </label>
             }
             <div class="buttons">{self.cancel(ctx)}
                 <button type="button" class="button primary" disabled={self.pending||r.values.trim().is_empty()||self.form.apps.request.is_some()} onclick={submit}>
-                    {if i.is_some(){"Изменить"}else{"Добавить"}}
+                    {if i.is_some(){lang.edit()}else{lang.add()}}
                 </button>
             </div>
         </div>}

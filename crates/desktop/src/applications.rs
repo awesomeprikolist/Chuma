@@ -1,6 +1,6 @@
 //! Explicit, local selection of process names for desktop routing. Never collect
 //! window titles, command lines or file contents. A picked executable is not run.
-use chuma_engine::Result;
+use crate::Result;
 
 fn valid(name: &str) -> bool {
     name.len() <= 1024
@@ -9,10 +9,16 @@ fn valid(name: &str) -> bool {
         && !name.contains([',', ';', '/', '\\'])
         && !name.chars().any(char::is_control)
 }
-fn browse_files() -> Result<Vec<String>> {
+fn browse_files(language: chuma_model::Language) -> Result<Vec<String>> {
     let Some(files) = rfd::FileDialog::new()
-        .set_title("Выберите приложения для правила")
-        .add_filter("Приложения Windows", &["exe"])
+        .set_title(language.text(
+            "Выберите приложения для правила",
+            "Choose apps for this rule",
+        ))
+        .add_filter(
+            language.text("Приложения Windows", "Windows apps"),
+            &["exe"],
+        )
         .pick_files()
     else {
         return Ok(vec![]);
@@ -97,10 +103,20 @@ fn running() -> Result<Vec<String>> {
 }
 
 #[tauri::command]
-pub async fn route_apps(browse: bool) -> Result<Vec<String>> {
-    tauri::async_runtime::spawn_blocking(move || if browse { browse_files() } else { running() })
-        .await
-        .map_err(|_| "Не удалось открыть список программ.")?
+pub async fn route_apps(
+    browse: bool,
+    service: tauri::State<'_, chuma_engine::Engine>,
+) -> Result<Vec<String>> {
+    let language = service.settings().language;
+    tauri::async_runtime::spawn_blocking(move || {
+        if browse {
+            browse_files(language)
+        } else {
+            running()
+        }
+    })
+    .await
+    .map_err(|_| "Не удалось открыть список программ.")?
 }
 
 #[cfg(test)]

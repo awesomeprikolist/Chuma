@@ -1,5 +1,7 @@
 //! Public boundary between the local engine, the desktop window and chumactl.
 //! Snapshots deliberately exclude credentials, subscription URLs and core configs.
+mod language;
+pub use language::Language;
 use serde::{Deserialize, Serialize};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -27,19 +29,7 @@ impl Mode {
     }
 
     pub fn label(self) -> &'static str {
-        match self {
-            Self::Local => "Локальный прокси",
-            Self::System => "Системный прокси",
-            Self::Tun => "VPN · TUN",
-        }
-    }
-
-    pub fn hint(self) -> &'static str {
-        match self {
-            Self::Local => "Только приложения, в которых указан адрес прокси Chuma.",
-            Self::System => "Приложения, которые используют настройки прокси Windows.",
-            Self::Tun => "Трафик устройства через виртуальный адаптер. Нужны права администратора.",
-        }
+        Language::Russian.mode(self)
     }
 }
 
@@ -73,6 +63,7 @@ pub enum Stack {
 #[serde(default)]
 pub struct Settings {
     pub theme: Theme,
+    pub language: Language,
     pub motion: bool,
     pub mode: Mode,
     pub port: u16,
@@ -100,6 +91,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             theme: Theme::Dark,
+            language: Language::default(),
             motion: true,
             mode: Mode::Local,
             port: 2080,
@@ -167,6 +159,14 @@ pub struct Route {
 }
 
 impl Route {
+    pub fn display_name(&self, language: Language) -> &str {
+        if self.id == "default" && self.name == "Основной" {
+            language.text("Основной", "Default")
+        } else {
+            &self.name
+        }
+    }
+
     pub fn select_default(&mut self, policy: Policy) {
         if self.fallback != policy && policy != Policy::Reject {
             std::mem::swap(&mut self.rules, &mut self.other_rules);
@@ -284,10 +284,10 @@ pub enum Severity {
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Serialize, Deserialize)]
-pub struct Event {
+pub struct Event<M = String> {
     pub time: u64,
     pub level: Severity,
-    pub text: String,
+    pub text: M,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
@@ -318,10 +318,10 @@ pub struct Progress {
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default, Serialize, Deserialize)]
-pub struct Live {
+pub struct Live<M = String> {
     pub phase: Phase,
     pub server: Option<String>,
-    pub message: String,
+    pub message: M,
     pub elapsed: u64,
     pub upload: u64,
     pub download: u64,
@@ -331,7 +331,25 @@ pub struct Live {
     pub test: Option<Progress>,
     pub updating: Vec<String>,
 }
-impl Live {
+impl<M> Live<M> {
+    /// Keep a typed diagnostic in the engine, but expose a single localized
+    /// string to the UI without changing the existing IPC format.
+    pub fn map_message<N>(&self, render: impl FnOnce(&M) -> N) -> Live<N> {
+        Live {
+            phase: self.phase,
+            server: self.server.clone(),
+            message: render(&self.message),
+            elapsed: self.elapsed,
+            upload: self.upload,
+            download: self.download,
+            up_rate: self.up_rate,
+            down_rate: self.down_rate,
+            connections: self.connections,
+            test: self.test.clone(),
+            updating: self.updating.clone(),
+        }
+    }
+
     pub fn running(&self) -> bool {
         matches!(
             self.phase,
@@ -474,6 +492,7 @@ pub enum Request {
     NormalizeRule(Rule),
     Configure(Settings),
     SetTheme(Theme),
+    SetLanguage(Language),
     /// Switch the current profile's saved rules, without sending a rule editor draft.
     SetRouteMode {
         profile: String,
@@ -511,18 +530,7 @@ pub enum Reply {
 }
 
 pub fn bytes(n: u64) -> String {
-    let mut value = n as f64;
-    let mut unit = 0;
-    let units = ["Б", "КБ", "МБ", "ГБ", "ТБ", "ПБ", "ЭБ"];
-    while value >= 1024. && unit < units.len() - 1 {
-        unit += 1;
-        value /= 1024.;
-    }
-    if unit == 0 || value >= 100. {
-        format!("{value:.0} {}", units[unit])
-    } else {
-        format!("{value:.1} {}", units[unit]).replace('.', ",")
-    }
+    Language::Russian.bytes(n)
 }
 
 pub fn duration(seconds: u64) -> String {
@@ -535,13 +543,7 @@ pub fn duration(seconds: u64) -> String {
 }
 
 pub fn server_count(n: usize) -> String {
-    let word = match (n % 100, n % 10) {
-        (11..=14, _) => "серверов",
-        (_, 1) => "сервер",
-        (_, 2..=4) => "сервера",
-        _ => "серверов",
-    };
-    format!("{n} {word}")
+    Language::Russian.server_count(n)
 }
 
 /// Client-specific subscription wrappers accepted in all import entry points.

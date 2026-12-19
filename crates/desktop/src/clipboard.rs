@@ -1,6 +1,6 @@
 //! Read plain text once per explicit Paste action. Avoid WebView permission
 //! prompts and leave both clipboard contents and history untouched.
-use chuma_engine::Result;
+use crate::Result;
 #[cfg(windows)]
 use chuma_model::MAX_INPUT;
 

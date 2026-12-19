@@ -3,6 +3,7 @@ use super::*;
 pub(super) fn network_changed(before: &Settings, after: &Settings) -> bool {
     let current = Settings {
         theme: after.theme,
+        language: after.language,
         motion: after.motion,
         tray: after.tray,
         autostart: after.autostart,
@@ -84,11 +85,29 @@ impl Engine {
         }
         let mut next = s.book.clone();
         next.routing = routing;
-        s.save(&self.0.vault, next)
-            .map_err(|e| format!("Подключение остановлено. Маршруты не сохранены. {e}"))?;
+        s.save(&self.0.vault, next).map_err(|e| {
+            Diagnostic::format(|language| {
+                let e = e.translated(language);
+                match language {
+                    Language::Russian => {
+                        format!("Подключение остановлено. Маршруты не сохранены. {e}")
+                    }
+                    Language::English => format!("Disconnected. Routes weren’t saved. {e}"),
+                }
+            })
+        })?;
         s.log(Severity::Info, "Маршруты сохранены.");
-        self.start_locked(server, s)
-            .map_err(|e| format!("Маршруты сохранены. Не удалось переподключиться. {e}"))?;
+        self.start_locked(server, s).map_err(|e| {
+            Diagnostic::format(|language| {
+                let e = e.translated(language);
+                match language {
+                    Language::Russian => {
+                        format!("Маршруты сохранены. Не удалось переподключиться. {e}")
+                    }
+                    Language::English => format!("Routes saved. Couldn’t reconnect. {e}"),
+                }
+            })
+        })?;
         Ok(Reply::Done(
             "Маршруты применены. Подключение возобновлено.".into(),
         ))
@@ -123,7 +142,13 @@ impl Engine {
             };
             s.log(
                 Severity::Info,
-                format!("Запуск подключения · {}.", data.2.mode.label()),
+                Diagnostic::format(|language| {
+                    let mode = language.mode(data.2.mode);
+                    match language {
+                        Language::Russian => format!("Запуск подключения · {mode}."),
+                        Language::English => format!("Connecting · {mode}."),
+                    }
+                }),
             );
             data
         };
@@ -158,7 +183,13 @@ impl Engine {
         s.live.phase = Phase::Ready;
         s.log(
             Severity::Info,
-            format!("Локальный HTTP/SOCKS5 слушает 127.0.0.1:{}.", settings.port),
+            Diagnostic::Formatted {
+                ru: format!("Локальный HTTP/SOCKS5 слушает 127.0.0.1:{}.", settings.port),
+                en: format!(
+                    "Local HTTP/SOCKS5 proxy listening on 127.0.0.1:{}.",
+                    settings.port
+                ),
+            },
         );
         drop(s);
         if settings.verify_connection {
@@ -173,6 +204,12 @@ impl Engine {
     pub(super) fn disconnect(&self) -> Result<Reply> {
         drop(self.stop_session(None)?);
         Ok(Reply::Done(String::new()))
+    }
+
+    /// Honor consent for the server named at confirmation time only.
+    pub fn disconnect_for_update(&self, server: &str) -> Result<()> {
+        drop(self.stop_session(Some(server))?);
+        Ok(())
     }
 
     // Return the state lock once the old session has released its ports. A
@@ -192,7 +229,7 @@ impl Engine {
             }
             let Some(session) = state.session.take() else {
                 state.live.phase = Phase::Idle;
-                state.live.message.clear();
+                state.live.message = Diagnostic::default();
                 return Ok(state);
             };
             state.live.phase = Phase::Stopping;
@@ -245,7 +282,10 @@ impl Engine {
         state.verifying = false;
         match result {
             Ok(ms) => {
-                let text = format!("Ответ через сервер за {ms} мс.");
+                let text = crate::Diagnostic::Formatted {
+                    ru: format!("Ответ через сервер за {ms} мс."),
+                    en: format!("The server responded in {ms} ms."),
+                };
                 state.live.phase = Phase::Verified;
                 state.live.message = text.clone();
                 if let Some(server) = state.live.server.clone()
@@ -255,7 +295,9 @@ impl Engine {
                     p.tested = Some(TestKind::Url)
                 }
                 state.log(Severity::Info, &text);
-                Ok(Reply::Done(text))
+                Ok(Reply::Done(
+                    text.translated(state.book.settings.language).to_owned(),
+                ))
             }
             Err(e) => {
                 state.live.phase = Phase::Unverified;

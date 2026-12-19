@@ -5,15 +5,16 @@ use serde_json::json;
 
 impl App {
     pub(super) fn manual_json(&self) -> Result<String, String> {
+        let lang = self.lang();
         let f = &self.form;
         let port = f
             .port
             .parse::<u16>()
             .ok()
             .filter(|v| *v != 0)
-            .ok_or("Порт должен быть от 1 до 65535.")?;
+            .ok_or(lang.invalid_port())?;
         if f.hostname.trim().is_empty() {
-            return Err("Введите адрес сервера.".into());
+            return Err(lang.enter_address().into());
         }
         let mut v = json!({"type":f.method,"server":f.hostname.trim(),"server_port":port,"tag":f.name.trim()});
         match f.method.as_str() {
@@ -86,7 +87,7 @@ impl App {
                 || !sid.len().is_multiple_of(2)
                 || !sid.bytes().all(|b| b.is_ascii_hexdigit())
             {
-                return Err("Для Short ID нужны от 0 до 8 пар шестнадцатеричных цифр.".into());
+                return Err(lang.short_id_hint().into());
             }
             v["tls"]["utls"] = json!({"enabled":true,"fingerprint":"chrome"});
             v["tls"]["reality"] =
@@ -98,6 +99,7 @@ impl App {
         Ok(v.to_string())
     }
     pub(super) fn manual(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
         let f = &self.form;
         let method = f.method.as_str();
         let uuid = matches!(method, "vless" | "vmess" | "tuic");
@@ -172,32 +174,32 @@ impl App {
         });
         html! {<>
             <div class="two-col">
-                <label class="field"><span>{"Протокол"}</span><select class="input" aria-label="Протокол" {onchange}>
+                <label class="field"><span>{lang.protocol()}</span><select class="input" aria-label={lang.protocol()} {onchange}>
                     {for [("vless","VLESS"),("vmess","VMess"),("trojan","Trojan"),("shadowsocks","Shadowsocks"),("hysteria2","Hysteria2"),("tuic","TUIC"),("anytls","AnyTLS"),("socks","SOCKS5"),("http","HTTP(S)"),("ssh","SSH"),("naive","Naïve"),("trusttunnel","TrustTunnel"),("mieru","Mieru"),("ikev2-client","IKEv2"),("snell","Snell 4")].into_iter().map(|(key,label)|html!{
                         <option value={key} selected={key==method}>{label}</option>
                     })}
                 </select></label>
-                {self.input_name(ctx,"Имя сервера")}
+                {self.input_name(ctx,lang.server_name())}
             </div>
             <div class="host-port">
-                <label class="field"><span>{"Сервер"}</span><input type="text" class="input" placeholder="vpn.example.org" required=true value={f.hostname.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.hostname=int_value(e)))}/></label>
-                <label class="field"><span>{"Порт"}</span><input type="number" class="input" min="1" max="65535" required=true value={f.port.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.port=int_value(e)))}/></label>
+                <label class="field"><span>{lang.server()}</span><input type="text" class="input" placeholder="vpn.example.org" required=true value={f.hostname.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.hostname=int_value(e)))}/></label>
+                <label class="field"><span>{lang.port()}</span><input type="number" class="input" min="1" max="65535" required=true value={f.port.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.port=int_value(e)))}/></label>
             </div>
             if creds||uuid{
-                <label class="field"><span>{if uuid{"UUID"}else if method=="shadowsocks"{"Метод шифрования"}else{"Пользователь"}}</span>
+                <label class="field"><span>{if uuid{"UUID"}else if method=="shadowsocks"{lang.cipher()}else{lang.username()}}</span>
                     <input type="text" class="input" autocomplete="off" placeholder={if method=="shadowsocks"{"aes-256-gcm"}else{""}} required={uuid||!matches!(method,"socks"|"http")} value={f.user.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.user=int_value(e)))}/>
                 </label>
             }
             if !matches!(method,"vmess"|"vless"){
-                <label class="field"><span>{if method=="snell"{"Общий ключ"}else{"Пароль"}}</span>
+                <label class="field"><span>{if method=="snell"{lang.shared_key()}else{lang.password()}}</span>
                     <div class="input-icon"><input type={if f.show{"text"}else{"password"}} autocomplete="new-password" required={!matches!(method,"socks"|"http")} value={f.credential.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.credential=int_value(e)))}/>{self.eye(ctx)}</div>
                 </label>
             }
             if has_tls(method)||v2||method=="mieru"{
                 <div class={if v2{"two-col"}else{"stack"}}>
                     if v2||method=="mieru"{
-                        <label class="field"><span>{"Транспорт"}</span>
-                            <select class="input" aria-label="Транспорт" onchange={transport_change}>
+                        <label class="field"><span>{lang.transport()}</span>
+                            <select class="input" aria-label={lang.transport()} onchange={transport_change}>
                                 <option value="tcp" selected={tcp}>{"TCP"}</option>
                                 if method=="mieru"{<option value="udp" selected={f.transport=="udp"}>{"UDP"}</option>}
                                 else{
@@ -209,11 +211,11 @@ impl App {
                         </label>
                     }
                     if has_tls(method){
-                        <label class="field"><span>{"Защита соединения"}</span>
-                            <select class="input" aria-label="Защита соединения" onchange={security_change} disabled={required}>
+                        <label class="field"><span>{lang.security()}</span>
+                            <select class="input" aria-label={lang.security()} onchange={security_change} disabled={required}>
                                 <option value="tls" selected={f.tls&&!f.reality}>{"TLS"}</option>
                                 if method=="vless"{<option value="reality" selected={f.reality}>{"REALITY"}</option>}
-                                if !required{<option value="none" selected={!f.tls}>{"Без TLS"}</option>}
+                                if !required{<option value="none" selected={!f.tls}>{lang.no_tls()}</option>}
                             </select>
                         </label>
                     }
@@ -221,13 +223,13 @@ impl App {
             }
             if v2 && !tcp{
                 <div class={if f.transport=="grpc"{"stack"}else{"two-col"}}>
-                    <label class="field"><span>{if f.transport=="grpc"{"Имя службы gRPC"}else{"Путь"}}</span>
+                    <label class="field"><span>{if f.transport=="grpc"{lang.grpc_service()}else{lang.path()}}</span>
                         <input class="input" type="text" spellcheck="false" placeholder={if f.transport=="grpc"{"serviceName"}else{"/"}}
                             value={f.endpoint_path.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.endpoint_path=int_value(e)))}/>
                     </label>
                     if f.transport!="grpc"{
-                        <label class="field"><span>{"Заголовок Host"}</span>
-                            <input class="input" type="text" spellcheck="false" placeholder="Необязательно"
+                        <label class="field"><span>{lang.host_header()}</span>
+                            <input class="input" type="text" spellcheck="false" placeholder={lang.optional()}
                                 value={f.host_header.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.host_header=int_value(e)))}/>
                         </label>
                     }
@@ -235,19 +237,19 @@ impl App {
             }
             if f.tls && has_tls(method){
                 <div class={if f.reality{"two-col"}else{"stack"}}>
-                    <label class="field"><span>{"Имя сервера TLS (SNI)"}</span>
-                        <input class="input" type="text" spellcheck="false" required={f.reality} placeholder={if f.reality{"example.org"}else{"По адресу сервера"}}
+                    <label class="field"><span>{lang.tls_sni()}</span>
+                        <input class="input" type="text" spellcheck="false" required={f.reality} placeholder={if f.reality{"example.org"}else{lang.use_server_address()}}
                             value={f.sni.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.sni=int_value(e)))}/>
                     </label>
                     if f.reality{
                         <label class="field"><span>{"Short ID"}</span>
-                            <input class="input" type="text" spellcheck="false" maxlength="16" placeholder="Необязательно"
+                            <input class="input" type="text" spellcheck="false" maxlength="16" placeholder={lang.optional()}
                                 value={f.short_id.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.short_id=int_value(e)))}/>
                         </label>
                     }
                 </div>
                 if f.reality{
-                    <label class="field"><span>{"Публичный ключ REALITY"}</span>
+                    <label class="field"><span>{lang.reality_key()}</span>
                         <input class="input" type="text" spellcheck="false" required=true placeholder="pbk"
                             value={f.public_key.clone()} oninput={ctx.link().callback(|e|edit(move|a|a.form.public_key=int_value(e)))}/>
                     </label>

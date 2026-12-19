@@ -7,12 +7,14 @@ mod releases;
 mod routes;
 mod settings;
 mod sources;
+mod strings;
 mod widgets;
 
 use chuma_model::*;
 use gloo_events::EventListener;
 use gloo_timers::callback::{Interval, Timeout};
 use std::collections::{HashSet, VecDeque};
+use strings::Labels;
 use wasm_bindgen::{JsCast, JsValue, prelude::wasm_bindgen};
 use wasm_bindgen_futures::spawn_local;
 use web_sys::Event;
@@ -43,13 +45,13 @@ impl Page {
         Self::Journal,
         Self::Settings,
     ];
-    fn name(self) -> &'static str {
+    fn name(self, lang: Language) -> &'static str {
         match self {
-            Self::Home => "Подключение",
-            Self::Routes => "Маршруты",
-            Self::Traffic => "Трафик",
-            Self::Journal => "Журнал",
-            Self::Settings => "Настройки",
+            Self::Home => lang.connection(),
+            Self::Routes => lang.routes(),
+            Self::Traffic => lang.traffic(),
+            Self::Journal => lang.log(),
+            Self::Settings => lang.settings(),
         }
     }
     fn slug(self) -> &'static str {
@@ -97,6 +99,7 @@ enum Dialog {
 }
 #[derive(Clone, Copy)]
 enum Choice {
+    Language(Language),
     Theme(Theme),
     Route(Policy),
 }
@@ -240,6 +243,22 @@ enum Msg {
     ApplyRoutes,
 }
 impl App {
+    fn lang(&self) -> Language {
+        self.data.settings.language
+    }
+    fn sync_language(&mut self, language: Language) {
+        if self.ready && self.lang() != language {
+            self.table.take();
+            self.tun_check = None;
+            self.notice = None;
+            self.error.clear();
+        }
+        self.data.settings.language = language;
+        self.settings.language = language;
+        if let Some(root) = doc().document_element() {
+            let _ = root.set_attribute("lang", language.code());
+        }
+    }
     fn notify(&mut self, ctx: &Ctx, text: String, error: bool) {
         if text.is_empty() {
             return;
@@ -286,6 +305,7 @@ impl App {
         self.error.clear();
         self.modal_changed = true;
         match &d {
+            Dialog::Release => self.releases.offer_pending = false,
             Dialog::Import => {
                 self.form = Form {
                     import: Import {
@@ -342,6 +362,7 @@ impl App {
         self.focus_return = true;
     }
     fn response(&mut self, ctx: &Ctx, after: After, result: Result<Reply, String>) {
+        let lang = self.lang();
         if matches!(after, After::Updated) {
             self.updating = false
         } else {
@@ -369,6 +390,7 @@ impl App {
                 // A poll already in flight can refer to the previous selection.
                 self.stale_poll = self.polling;
                 match choice {
+                    Choice::Language(language) => self.sync_language(language),
                     Choice::Theme(theme) => {
                         self.data.settings.theme = theme;
                         self.settings.theme = theme;
@@ -449,7 +471,7 @@ impl App {
                 if matches!(after, After::Settings) {
                     self.settings.port = self.port.parse().unwrap_or(self.settings.port);
                     self.settings.mtu = self.mtu.parse().unwrap_or(self.settings.mtu);
-                    self.notify(ctx, "Настройки сохранены.".into(), false)
+                    self.notify(ctx, lang.settings_saved().into(), false)
                 }
                 if matches!(after, After::Test) {
                     self.checked.clear()
@@ -607,10 +629,10 @@ impl Component for App {
         let startup = link.clone();
         let periodic = link.clone();
         Self {
-            _first_check: Some(Timeout::new(7000, move || {
+            _first_check: Some(Timeout::new(1500, move || {
                 startup.send_message(Msg::Release(releases::Action::Check(false)))
             })),
-            _update_timer: Some(Interval::new(4 * 60 * 60 * 1000, move || {
+            _update_timer: Some(Interval::new(30 * 60 * 1000, move || {
                 periodic.send_message(Msg::Release(releases::Action::Check(false)))
             })),
             limit: 125,
@@ -631,6 +653,9 @@ impl Component for App {
                     return false;
                 }
                 let request = match choice {
+                    Choice::Language(language) if self.lang() != language => {
+                        Request::SetLanguage(language)
+                    }
                     Choice::Theme(theme) if self.data.settings.theme != theme => {
                         Request::SetTheme(theme)
                     }
@@ -720,7 +745,9 @@ impl Component for App {
                 spawn_local(async move {
                     link.send_message(Msg::State(bridge::call(Request::Poll { revision }).await))
                 });
-                return false;
+                // Retry a queued offer after the user closes a dialog, saves
+                // an edit, or restores Chuma from the tray.
+                return self.offer_update();
             }
             Msg::State(result) => {
                 self.polling = false;
@@ -734,6 +761,9 @@ impl Component for App {
                             return false;
                         }
                         if let Some(s) = snapshot {
+                            if !self.ready || self.lang() != s.settings.language {
+                                self.sync_language(s.settings.language);
+                            }
                             if !self.ready || self.page != Page::Settings {
                                 self.settings = s.settings.clone();
                             }
@@ -925,18 +955,19 @@ impl Component for App {
         }
     }
     fn view(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
         if !self.ready {
             return html! {<div class="boot"><img alt="" src="img/chuma.svg"/><strong>{"Chuma"}</strong>
-                if !self.error.is_empty(){<p>{&self.error}</p>}else{{spin()}}
+                if !self.error.is_empty(){<p>{strings::feedback(lang, &self.error).to_owned()}</p>}else{{spin()}}
             </div>};
         }
         let nav = |p: Page| {
             html! {
                 <button type="button" class={classes!("nav", (self.page==p).then_some("active"))} aria-current={if self.page==p{"page"}else{"false"}}
-                title={p.name()} aria-label={p.name()} onclick={ctx.link().callback(move|_|Msg::Go(p))}>
-                    {icon(p.icon())}<span class="nav-name">{p.name()}</span>
+                title={p.name(lang)} aria-label={p.name(lang)} onclick={ctx.link().callback(move|_|Msg::Go(p))}>
+                    {icon(p.icon())}<span class="nav-name">{p.name(lang)}</span>
                     if p==Page::Routes&&self.route_dirty{<span class="dot changed"/>}
-                    if p==Page::Settings&&self.releases.available.is_some(){<span class="dot changed" title="Доступно обновление"/>}
+                    if p==Page::Settings&&self.releases.available.is_some(){<span class="dot changed" title={lang.update_available()}/>}
                 </button>
             }
         };
@@ -990,13 +1021,13 @@ impl Component for App {
         let empty = self.page == Page::Home && self.data.servers.is_empty();
         html! {<div class={classes!("shell",self.theme(),self.page.slug(),empty.then_some("first-run"),(!(if self.page==Page::Settings {self.settings.motion}else{self.data.settings.motion})).then_some("no-motion"))} {ondragover} {ondragleave} {ondrop}>
             <div class="titlebar" data-tauri-drag-region="true">
-                <div class="win-controls">{winbtn("minimize","minus","Свернуть")}{winbtn("toggleMaximize","square","Развернуть или восстановить")}{winbtn("close","x","Закрыть")}</div>
+                <div class="win-controls">{winbtn("minimize","minus",lang.minimize())}{winbtn("toggleMaximize","square",lang.maximize())}{winbtn("close","x",lang.close())}</div>
             </div>
             <div class="body">
-                <section id="workspace" tabindex="-1" aria-label={self.page.name()}>
-                <div class="content" key={self.page.name()}>
+                <section id="workspace" tabindex="-1" aria-label={self.page.name(lang)}>
+                <div class="content" key={self.page.slug()}>
                     if self.data.capabilities.core.is_none(){
-                        <div class="warning">{icon("triangle-alert")}{"Ядро недоступно. Убедитесь, что папка runtime находится рядом с Chuma."}</div>
+                        <div class="warning">{icon("triangle-alert")}{lang.missing_core()}</div>
                     }
                     {page}
                 </div></section>
@@ -1005,17 +1036,17 @@ impl Component for App {
                 <div class="brand" data-tauri-drag-region="true" title={format!("Chuma {}",VERSION)}>
                     if !empty {<span>{"Chuma"}</span>}
                 </div>
-                <nav aria-label="Основное меню" class={classes!(self.backwards.then_some("backwards"))}>{for Page::NAV.into_iter().map(nav)}</nav>
+                <nav aria-label={lang.main_menu()} class={classes!(self.backwards.then_some("backwards"))}>{for Page::NAV.into_iter().map(nav)}</nav>
                 if !empty {
                     <button class="dock-info live-summary" type="button" title={self.live.message.clone()} onclick={ctx.link().callback(|_|Msg::Go(Page::Home))}>
                         <span class={classes!("dot",self.live.running().then_some("live-nav"))}/>
                         <span>{match self.live.phase{
                             Phase::Verified=>duration(self.live.elapsed),
-                            Phase::Starting|Phase::Stopping=>"Ожидание…".into(),
-                            Phase::Ready=>"Прокси запущен".into(),
-                            Phase::Unverified=>"Нет ответа".into(),
-                            Phase::Failed=>"Ошибка".into(),
-                            Phase::Idle=>"Не подключено".into(),
+                            Phase::Starting|Phase::Stopping=>lang.waiting().into(),
+                            Phase::Ready=>lang.proxy_running().into(),
+                            Phase::Unverified=>lang.no_response().into(),
+                            Phase::Failed=>lang.error().into(),
+                            Phase::Idle=>lang.disconnected().into(),
                         }}</span>
                     </button>
                 }
@@ -1025,25 +1056,28 @@ impl Component for App {
             <input id="backup-file" hidden=true type="file" accept=".chuma" onchange={file(true)}/>
             {self.modal(ctx)}
             if self.dialog==Dialog::None{{self.toast(ctx)}}
-            if self.drag {<div class="drop-cover">{icon("file-up")}{"Отпустите файл для импорта"}</div>}
+            if self.drag {<div class="drop-cover">{icon("file-up")}{lang.drop_file()}</div>}
         </div>}
     }
 }
 impl App {
     fn toast(&self, ctx: &Ctx) -> Html {
+        let lang = self.lang();
         let Some(n) = &self.notice else {
             return Html::default();
         };
         html! {<div class={classes!("toast",n.error.then_some("bad"))} role="status">{icon(if n.error{"triangle-alert"}else{"circle-check"})}
-        <span>{&n.text}</span><button aria-label="Скрыть" class="icon-btn" type="button" onclick={ctx.link().callback(|_|Msg::ClearToast)}>{icon("x")}</button></div>}
+        <span>{strings::feedback(lang, &n.text).to_owned()}</span><button aria-label={lang.hide()} class="icon-btn" type="button" onclick={ctx.link().callback(|_|Msg::ClearToast)}>{icon("x")}</button></div>}
     }
     fn header(&self, tools: Html) -> Html {
+        let lang = self.lang();
         html! {<header class="page-head">
-            <div class="page-title"><span class="miniature" aria-hidden="true"/><h1>{self.page.name()}</h1></div>
+            <div class="page-title"><span class="miniature" aria-hidden="true"/><h1>{self.page.name(lang)}</h1></div>
             <div class="head-tools">{tools}</div>
         </header>}
     }
     fn always_add(&self, ctx: &Ctx) -> Html {
-        html! {<button class="button bright" type="button" onclick={open(ctx,Dialog::Import)} title="Добавить · Ctrl+I">{icon("plus")}{"Добавить"}</button>}
+        let lang = self.lang();
+        html! {<button class="button bright" type="button" onclick={open(ctx,Dialog::Import)} title={lang.add_hint()}>{icon("plus")}{lang.add()}</button>}
     }
 }

@@ -57,6 +57,19 @@ try{
   const nav=name=>btn(name,page.locator('.dock nav')).click();
   const shot=async label=>{await page.waitForTimeout(300);await page.screenshot({path:'qa/artifacts/native-'+label+'.png'})};
   await page.waitForSelector('.welcome');
+  const nativeLanguage=()=>page.evaluate(()=>window.__TAURI__.core.invoke('ui_language'));
+  if(await nativeLanguage()==='ru')await btn('Switch to English').click();
+  await page.waitForSelector('html[lang="en"] .welcome');
+  assert.equal(await nativeLanguage(),'en');
+  await shot('welcome-en');
+  await nav('Settings');
+  await btn('Connection',page.locator('.page-tabs')).click();
+  await btn('Check TUN').click();
+  await page.locator('.tun-result').filter({hasText:'The core accepted the TUN configuration.'}).waitFor();
+  await page.locator('#ui-language').selectOption('ru');
+  await page.waitForSelector('html[lang="ru"] .settings');
+  assert.equal(await nativeLanguage(),'ru');
+  await nav('Подключение');
   await shot('welcome');
   assert.equal(await page.locator('.dock .nav').count(),5);
   assert.equal(await page.locator('.mode-select').count(),0);
@@ -116,12 +129,23 @@ try{
   await nav('Трафик');
   await page.waitForTimeout(1350);
   await shot('traffic');
+  await nav('Настройки');
+  await page.locator('#ui-language').selectOption('en');
+  await page.waitForSelector('html[lang="en"] .settings');
+  await nav('Traffic');
+  await page.getByText('Session time',{exact:true}).waitFor();
+  assert.equal(await nativeLanguage(),'en');
+  await shot('traffic-en');
+  await nav('Settings');
+  await page.locator('#ui-language').selectOption('ru');
+  await page.waitForSelector('html[lang="ru"] .settings');
+  assert.equal(await nativeLanguage(),'ru');
   await nav('Подключение');
   await btn('Отключить').click();
   await page.locator('.status').filter({hasText:'Не подключено'}).waitFor();
   const proof=tcp();proof.listen(clientPort,'127.0.0.1');await once(proof,'listening');proof.close();
   assert.deepEqual(errors,[]);
-  console.log('Windows app picker, TUN preflight, native import, refresh, settings, SOCKS peer, URL, traffic and clean disconnect passed.');
+  console.log('English and Russian switching, Windows app picker, TUN preflight, native import, refresh, settings, SOCKS peer, URL, traffic and clean disconnect passed.');
   await btn('Закрыть').click({noWaitAfter:true}).catch(()=>{});
 }catch(e){
   if(page && !(await page.locator('.app-picker').count().catch(()=>1))){console.error((await page.locator('body').innerText().catch(()=>'' )).slice(-600));await page.screenshot({path:'qa/artifacts/native-failed.png'}).catch(()=>{})}

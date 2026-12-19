@@ -69,6 +69,39 @@ try{
   await switchMode('Через прокси','Proxy',0);
   await switchMode('Напрямую','Direct',1);
   await shot('routing-live-switch');
+  // The download is a test double. The VLESS connection is real and local.
+  await page.evaluate(()=>{
+    const api=window.__TAURI__.core, invoke=api.invoke;
+    window.__requestedInstalls=[];
+    api.Channel=class {onmessage=null;};
+    api.invoke=(op,args)=>{
+      if(op==='check_app_update')return Promise.resolve('1.2.3');
+      if(op==='install_app_update'){
+        window.__requestedInstalls.push([args.version,args.disconnectServer]);
+        return Promise.reject('Не удалось загрузить обновление или подтвердить его подпись. Установка отменена.');
+      }
+      return invoke(op,args);
+    };
+  });
+  await nav('Настройки');
+  await button('Проверить обновления').click();
+  await dialog.getByText('Доступна Chuma 1.2.3').waitFor();
+  await dialog.getByText(/После проверки подписи/).waitFor();
+  await button('Позже',dialog).click();
+  assert.deepEqual(await page.evaluate(()=>window.__requestedInstalls),[]);
+  assert.equal((await state()).live.server,id);
+  await page.locator('#ui-language').selectOption('en');
+  await button('Update',page.locator('.app-release')).click();
+  await dialog.getByText(/Once the signature is verified/).waitFor();
+  await shot('update-connected-en');
+  await shot('update-connected-en-small',320,640);
+  await page.setViewportSize({width:1180,height:780});
+  await button('Disconnect and update',dialog).click();
+  await dialog.getByRole('alert').getByText(/verify its signature/).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.__requestedInstalls),[['1.2.3',id]]);
+  assert.equal((await state()).live.server,id,'failed verification must preserve the VPN');
+  await button('Later',dialog).click();
+  await page.locator('#ui-language').selectOption('ru');
   await nav('Подключение');
   await button('Отключить').click();
   await button('Подключить').waitFor();

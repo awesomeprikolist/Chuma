@@ -16,7 +16,7 @@ pub struct Book {
     pub settings: Settings,
     pub routing: Routing,
 }
-fn missing_entry() -> String {
+fn missing_entry() -> crate::Diagnostic {
     "Сервер используется как первый узел цепочки. Выберите другой узел или отключите цепочку в настройках подключения.".into()
 }
 impl Default for Book {
@@ -71,7 +71,11 @@ impl Book {
     pub fn snapshot(&self) -> Snapshot {
         let mask = self.settings.mask_hosts;
         Snapshot {
-            sources: self.groups.iter().map(|g| g.info(mask)).collect(),
+            sources: self
+                .groups
+                .iter()
+                .map(|g| g.info_in(mask, self.settings.language))
+                .collect(),
             servers: self
                 .groups
                 .iter()
@@ -179,8 +183,8 @@ impl Book {
         if raw.len() > 512 * 1024 {
             return Err("Конфигурация превышает 512 КБ.".into());
         }
-        let v: serde_json::Value = serde_json::from_str(raw)
-            .map_err(|e| format!("Ошибка JSON в строке {}, столбец {}.", e.line(), e.column()))?;
+        let v: serde_json::Value =
+            serde_json::from_str(raw).map_err(|e| crate::Diagnostic::json(e.line(), e.column()))?;
         let name = v["tag"].as_str().unwrap_or("").to_string();
         let mut edited = Profile::new(&name, v, None)?;
         let old = self.profile_mut(id)?;
@@ -195,17 +199,21 @@ impl Book {
     pub fn duplicate(&mut self, id: &str) -> Result<()> {
         let mut profile = self.profile(id)?.clone();
         profile.id = new_id();
-        profile.nickname = Some(label(&format!("{} · копия", profile.title()))?);
+        let language = self.settings.language;
+        let copy = language.text("копия", "copy");
+        let group = language.text("Мои серверы", "My servers");
+        profile.nickname = Some(label(&format!("{} · {copy}", profile.title()))?);
         profile.favorite = false;
-        let target =
-            if let Some(g) = self.groups.iter_mut().find(|g| {
-                g.url.is_none() && g.name == "Мои серверы" && g.profiles.len() < MAX_NODES
-            }) {
-                g
-            } else {
-                self.groups.push(Group::local("Мои серверы".into()));
-                self.groups.last_mut().unwrap()
-            };
+        let target = if let Some(g) = self
+            .groups
+            .iter_mut()
+            .find(|g| g.url.is_none() && g.name == group && g.profiles.len() < MAX_NODES)
+        {
+            g
+        } else {
+            self.groups.push(Group::local(group.into()));
+            self.groups.last_mut().unwrap()
+        };
         target.profiles.push(profile);
         Ok(())
     }

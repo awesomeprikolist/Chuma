@@ -1,5 +1,7 @@
 //! Public releases only. The WebView never picks a URL, installer path or key.
-use chuma_engine::{Engine, Result};
+use crate::Result;
+use chuma_engine::Engine;
+use chuma_model::Live;
 use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},
@@ -66,10 +68,12 @@ impl Drop for DownloadGuard<'_> {
     }
 }
 
-fn idle(service: &Engine) -> Result<()> {
-    let live = service.live();
-    if live.running() || live.busy() {
-        return Err("Перед установкой отключитесь от сервера.".into());
+fn can_install(live: &Live, disconnect_server: Option<&str>) -> Result<()> {
+    if live.busy()
+        || (live.running()
+            && (disconnect_server.is_none() || live.server.as_deref() != disconnect_server))
+    {
+        return Err("Подключение изменилось. Проверьте его состояние и повторите попытку.".into());
     }
     if live.test.is_some() || !live.updating.is_empty() {
         return Err("Дождитесь завершения проверок и обновления подписок.".into());
@@ -80,6 +84,7 @@ fn idle(service: &Engine) -> Result<()> {
 #[tauri::command]
 pub async fn install_app_update(
     version: String,
+    disconnect_server: Option<String>,
     progress: Channel<u8>,
     service: State<'_, Engine>,
     releases: State<'_, Releases>,
@@ -88,7 +93,8 @@ pub async fn install_app_update(
         return Err("Обновление уже загружается.".into());
     }
     let _guard = DownloadGuard(&releases.installing);
-    idle(&service)?;
+    let confirmed = disconnect_server.as_deref();
+    can_install(&service.live(), confirmed)?;
     let mut update = releases
         .current
         .lock()
@@ -120,7 +126,22 @@ pub async fn install_app_update(
         .map_err(
             |_| "Не удалось загрузить обновление или подтвердить его подпись. Установка отменена.",
         )?;
-    idle(&service)?;
+    // Keep the connection alive during the entire verified download, even
+    // when the proxy is the only way for this user to reach GitHub.
+    let live = service.live();
+    can_install(&live, confirmed)?;
+    if live.running()
+        && let Some(server) = confirmed
+    {
+        let engine = service.inner().clone();
+        let server = server.to_owned();
+        tauri::async_runtime::spawn_blocking(move || engine.disconnect_for_update(&server))
+            .await
+            .ok()
+            .and_then(std::result::Result::ok)
+            .ok_or("Не удалось отключиться от сервера. Установка отменена.")?;
+    }
+    can_install(&service.live(), None)?;
     let _ = progress.send(100);
     update.install(bytes).map_err(|_| {
         "Не удалось запустить установщик. Проверьте права Windows и повторите попытку.".into()
@@ -130,6 +151,25 @@ pub async fn install_app_update(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn update_requires_consent_for_the_same_active_server() {
+        use chuma_model::Phase;
+        let mut live = Live::default();
+        assert!(can_install(&live, None).is_ok());
+        live.phase = Phase::Starting;
+        assert!(can_install(&live, None).is_err());
+        live.phase = Phase::Verified;
+        live.server = Some("selected".into());
+        assert!(can_install(&live, None).is_err());
+        assert!(can_install(&live, Some("previous")).is_err());
+        assert!(can_install(&live, Some("selected")).is_ok());
+        live.updating.push("source".into());
+        assert!(can_install(&live, Some("selected")).is_err());
+        live.updating.clear();
+        live.phase = Phase::Stopping;
+        assert!(can_install(&live, Some("selected")).is_err());
+    }
+
     #[test]
     fn only_versioned_release_assets_are_accepted() {
         let v = "1.2.3";

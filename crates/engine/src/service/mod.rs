@@ -4,7 +4,7 @@
 mod connection;
 mod tasks;
 use crate::{
-    Result,
+    Diagnostic, Result,
     book::Book,
     config,
     import::Profile,
@@ -42,8 +42,8 @@ struct State {
     book: Book,
     revision: u64,
     caps: Capabilities,
-    live: Live,
-    events: VecDeque<Event>,
+    live: Live<Diagnostic>,
+    events: VecDeque<Event<Diagnostic>>,
     session: Option<Session>,
     pending: Option<(Instant, Prepared)>,
     verifying: bool,
@@ -52,7 +52,7 @@ struct State {
     desktop: bool,
 }
 impl State {
-    fn log(&mut self, level: Severity, msg: impl Into<String>) {
+    fn log(&mut self, level: Severity, msg: impl Into<Diagnostic>) {
         self.events.push_front(Event {
             time: now(),
             level,
@@ -61,11 +61,26 @@ impl State {
         self.events.truncate(500);
         self.revision += 1;
     }
+    fn live(&self) -> Live {
+        self.live
+            .map_message(|m| m.translated(self.book.settings.language).to_owned())
+    }
     fn snapshot(&self) -> Snapshot {
+        let language = self.book.settings.language;
+        let mut capabilities = self.caps.clone();
+        capabilities.vault = crate::diagnostic::translate(language, &capabilities.vault).to_owned();
         Snapshot {
             revision: self.revision,
-            events: self.events.iter().cloned().collect(),
-            capabilities: self.caps.clone(),
+            events: self
+                .events
+                .iter()
+                .map(|event| Event {
+                    time: event.time,
+                    level: event.level.clone(),
+                    text: event.text.translated(language).to_owned(),
+                })
+                .collect(),
+            capabilities,
             ..self.book.snapshot()
         }
     }
@@ -118,6 +133,15 @@ impl State {
 
 impl Engine {
     pub fn open(dir: &Path, core_dir: &Path) -> Result<Self> {
+        Self::open_with_language(dir, core_dir, Language::Russian)
+    }
+
+    /// Applies to a new profile only. Existing profiles keep their saved choice.
+    pub fn open_with_language(
+        dir: &Path,
+        core_dir: &Path,
+        initial_language: Language,
+    ) -> Result<Self> {
         let vault = Vault::open(dir)?;
         let recovered = platform::recover(dir)?;
         let preferred = Settings::default().port;
@@ -129,6 +153,7 @@ impl Engine {
                 let mut initial = Book::default();
                 fallback = suggested_port != preferred;
                 initial.settings.port = suggested_port;
+                initial.settings.language = initial_language;
                 initial
             }
         };
@@ -159,7 +184,14 @@ impl Engine {
         if fallback {
             state.log(
                 Severity::Info,
-                format!("Порт {preferred} недоступен. Выбран локальный порт {suggested_port}."),
+                crate::Diagnostic::Formatted {
+                    ru: format!(
+                        "Порт {preferred} недоступен. Выбран локальный порт {suggested_port}."
+                    ),
+                    en: format!(
+                        "Port {preferred} is unavailable. Switched to local port {suggested_port}."
+                    ),
+                },
             )
         }
         if recovered {
@@ -173,10 +205,16 @@ impl Engine {
         } else {
             state.log(
                 Severity::Info,
-                format!(
-                    "Загружено ядро sing-box {}.",
-                    files.version.as_deref().unwrap_or_default()
-                ),
+                Diagnostic::Formatted {
+                    ru: format!(
+                        "Загружено ядро sing-box {}.",
+                        files.version.as_deref().unwrap_or_default()
+                    ),
+                    en: format!(
+                        "Loaded sing-box {}.",
+                        files.version.as_deref().unwrap_or_default()
+                    ),
+                },
             )
         }
         Ok(Self(Arc::new(Inner {
@@ -190,7 +228,15 @@ impl Engine {
     }
 
     pub fn open_default() -> Result<Self> {
-        Self::open(&vault::data_folder()?, &crate::runtime::bundled_dir()?)
+        Self::open_default_with_language(Language::Russian)
+    }
+
+    pub fn open_default_with_language(language: Language) -> Result<Self> {
+        Self::open_with_language(
+            &vault::data_folder()?,
+            &crate::runtime::bundled_dir()?,
+            language,
+        )
     }
     fn state(&self) -> MutexGuard<'_, State> {
         self.0.state.lock().unwrap_or_else(|e| e.into_inner())
@@ -216,12 +262,12 @@ impl Engine {
         self.state().snapshot()
     }
     pub fn live(&self) -> Live {
-        self.state().live.clone()
+        self.state().live()
     }
     pub fn settings(&self) -> Settings {
         self.state().book.settings.clone()
     }
-    pub fn log(&self, level: Severity, msg: impl Into<String>) {
+    pub fn log(&self, level: Severity, msg: impl Into<Diagnostic>) {
         self.state().log(level, msg)
     }
     pub fn start_worker(&self) {
@@ -284,6 +330,19 @@ impl Engine {
     }
 
     pub fn handle(&self, req: Request) -> Result<Reply> {
+        let reply = self.dispatch(req)?;
+        match reply {
+            Reply::Done(text) if !text.is_empty() => {
+                let language = self.state().book.settings.language;
+                Ok(Reply::Done(
+                    crate::diagnostic::translate(language, &text).to_owned(),
+                ))
+            }
+            other => Ok(other),
+        }
+    }
+
+    fn dispatch(&self, req: Request) -> Result<Reply> {
         if self.0.closed.load(Ordering::Acquire) {
             return Err("Приложение закрывается.".into());
         }
@@ -292,7 +351,7 @@ impl Engine {
                 let state = self.state();
                 Ok(Reply::State {
                     snapshot: (revision != state.revision).then(|| Box::new(state.snapshot())),
-                    live: state.live.clone(),
+                    live: state.live(),
                 })
             }
             Request::Preview(draft) => {
@@ -301,7 +360,8 @@ impl Engine {
                 } else {
                     None
                 };
-                let prepared = subscription::prepare(draft, proxy)?;
+                let language = self.settings().language;
+                let prepared = subscription::prepare_in(draft, proxy, language)?;
                 let preview = prepared.preview.clone();
                 self.state().pending = Some((Instant::now(), prepared));
                 Ok(Reply::Preview(preview))
@@ -329,9 +389,17 @@ impl Engine {
                 next.add(pending.1.clone(), &name)?;
                 s.save(&self.0.vault, next)?;
                 s.pending = None;
-                let message = format!("Сохранено — {}.", server_count(n));
+                let message = Diagnostic::format(|language| {
+                    let count = language.server_count(n);
+                    match language {
+                        Language::Russian => format!("Сохранено — {count}."),
+                        Language::English => format!("Saved {count}."),
+                    }
+                });
                 s.log(Severity::Info, &message);
-                Ok(Reply::Done(message))
+                Ok(Reply::Done(
+                    message.translated(s.book.settings.language).to_owned(),
+                ))
             }
             Request::Update { source } => self.update(source),
             Request::EditSource {
@@ -437,6 +505,13 @@ impl Engine {
                 )
                 .map(Reply::Text)
             }
+            Request::SetLanguage(language) => self.change(
+                |b| {
+                    b.settings.language = language;
+                    Ok(())
+                },
+                "",
+            ),
             Request::SetTheme(theme) => self.change(
                 |b| {
                     b.settings.theme = theme;

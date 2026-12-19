@@ -71,7 +71,7 @@ export async function setup() {
         !el.closest(exceptions)&&!el.closest('svg')&&
         (el.matches('button,input,textarea,select')||Array.from(el.childNodes).some(n=>n.nodeType===3&&n.data.trim())));
       const errors=new Set(faces.map(el=>getComputedStyle(el).fontFamily).filter(f=>!f.includes('Manrope Variable')));
-      if(!document.fonts.check('500 14px "Manrope Variable"','Настройки'))errors.add('Manrope is not loaded');
+      if(!document.fonts.check('500 14px "Manrope Variable"',document.documentElement.lang==='en'?'Settings':'Настройки'))errors.add('Manrope is not loaded');
       return [...errors];
     });
     if(fonts.length)errors.push([name,'Inconsistent typography',...fonts]);
@@ -83,10 +83,15 @@ export async function setup() {
   };
   const nav=async name=>page.locator('.dock nav').getByRole('button',{name,exact:true}).click();
   const ipc=async req=>JSON.parse(await call(JSON.stringify(req)));
-  const seed=async()=>{
-    const args={name:'Мои серверы',remote:false,refresh_hours:0,content:demo,agent:'',source:null};
+  const seed=async(english=false)=>{
+    // Change only the sample names. Real provider titles must remain verbatim.
+    const cities=['Amsterdam','Frankfurt','Helsinki','Stockholm','Paris','Warsaw','London'];
+    const content=english?JSON.stringify(JSON.parse(demo).map((entry,i)=>({
+      ...entry,tag:entry.tag.split(' ')[0]+' '+cities[i]
+    }))):demo;
+    const args={name:english?'My servers':'Мои серверы',remote:false,refresh_hours:0,content,agent:'',source:null};
     const res=await ipc({Preview:args});
-    await ipc({Commit:{ticket:res.Preview.ticket,name:'Основная'}});
+    await ipc({Commit:{ticket:res.Preview.ticket,name:english?'Main':'Основная'}});
     const {State:{snapshot}}=await ipc({Poll:{revision:0}});
     for(const i of [0,2]) await ipc({Favorite:{id:snapshot.servers[i].id}});
     await page.waitForSelector('.server-row');

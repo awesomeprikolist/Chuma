@@ -19,7 +19,9 @@ fn main() {
                 {
                     return Err("The UI fixture only supports loopback connections.".into());
                 }
-                service.handle(req)
+                service
+                    .handle(req)
+                    .map_err(|error| error.translated(service.settings().language).to_owned())
             });
         println!("{}", serde_json::to_string(&response).unwrap());
         std::io::stdout().flush().unwrap();

@@ -53,19 +53,27 @@ pub fn protocol(s: &Server) -> String {
     }
     parts.join(" · ")
 }
-pub fn when(t: u64) -> String {
+pub fn when(lang: Language, t: u64) -> String {
     if t == 0 {
         return "—".into();
     }
     let d = js_sys::Date::new(&JsValue::from_f64(t as f64 * 1000.));
-    format!(
-        "{:02}.{:02}.{} · {:02}:{:02}",
-        d.get_date(),
-        d.get_month() + 1,
-        d.get_full_year(),
-        d.get_hours(),
-        d.get_minutes()
-    )
+    let day = d.get_date();
+    let month = d.get_month() + 1;
+    let year = d.get_full_year();
+    let time = format!("{:02}:{:02}", d.get_hours(), d.get_minutes());
+    match lang {
+        Language::Russian => format!("{day:02}.{month:02}.{year} · {time}"),
+        Language::English => {
+            const MONTHS: [&str; 12] = [
+                "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+            ];
+            let Some(name) = MONTHS.get(d.get_month() as usize) else {
+                return "—".into();
+            };
+            format!("{day} {name} {year} · {time}")
+        }
+    }
 }
 pub fn short_time(t: u64) -> String {
     let d = js_sys::Date::new(&JsValue::from_f64(t as f64 * 1000.));

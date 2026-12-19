@@ -1,7 +1,9 @@
 //! Local, user-controlled VPN and proxy client engine. No listener for commands.
+mod diagnostic;
+pub use diagnostic::Diagnostic;
 pub mod import;
 
-pub type Result<T> = std::result::Result<T, String>;
+pub type Result<T> = std::result::Result<T, Diagnostic>;
 pub fn new_id() -> String {
     uuid::Uuid::new_v4().simple().to_string()
 }

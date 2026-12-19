@@ -63,7 +63,7 @@ impl Engine {
                 return Err("Приложение закрывается.".into());
             }
             let id = draft.source.clone().ok_or("Не указан источник.")?;
-            let result = subscription::prepare(draft.clone(), proxy);
+            let result = subscription::prepare_in(draft.clone(), proxy, self.settings().language);
             let mut state = self.state();
             state.live.updating.retain(|v| v != &id);
             if state.book.group(&id).is_err() {
@@ -91,7 +91,13 @@ impl Engine {
                     let count = state.book.group(&id)?.profiles.len();
                     state.log(
                         Severity::Info,
-                        format!("Подписка обновлена · {}.", server_count(count)),
+                        Diagnostic::format(|language| {
+                            let count = language.server_count(count);
+                            match language {
+                                Language::Russian => format!("Подписка обновлена · {count}."),
+                                Language::English => format!("Subscription updated · {count}."),
+                            }
+                        }),
                     );
                 }
                 Err(e) => {
@@ -101,7 +107,15 @@ impl Engine {
                     }
                     state.log(
                         Severity::Warn,
-                        format!("Сохранена предыдущая версия подписки. {e}"),
+                        Diagnostic::format(|language| {
+                            let e = e.translated(language);
+                            match language {
+                                Language::Russian => {
+                                    format!("Сохранена предыдущая версия подписки. {e}")
+                                }
+                                Language::English => format!("Kept the previous subscription. {e}"),
+                            }
+                        }),
                     );
                     errors.push(e)
                 }
@@ -110,11 +124,14 @@ impl Engine {
         if updated == 0 && !errors.is_empty() {
             return Err(errors.remove(0));
         }
-        Ok(Reply::Done(if errors.is_empty() {
-            format!("Обновлено подписок — {updated}.")
-        } else {
-            format!("Обновлено — {updated}. Ошибок — {}.", errors.len())
-        }))
+        Ok(Reply::Done(
+            match (self.settings().language, errors.len()) {
+                (Language::Russian, 0) => format!("Обновлено подписок — {updated}."),
+                (Language::Russian, n) => format!("Обновлено — {updated}. Ошибок — {n}."),
+                (Language::English, 0) => format!("Subscriptions updated — {updated}."),
+                (Language::English, n) => format!("Updated — {updated}. Errors — {n}."),
+            },
+        ))
     }
 
     pub(super) fn launch_tests(&self, ids: Vec<String>, kind: TestKind) -> Result<Reply> {
@@ -165,7 +182,13 @@ impl Engine {
         });
         state.log(
             Severity::Info,
-            format!("Запущена проверка · {}.", server_count(n)),
+            Diagnostic::format(|language| {
+                let count = language.server_count(n);
+                match language {
+                    Language::Russian => format!("Запущена проверка · {count}."),
+                    Language::English => format!("Testing · {count}."),
+                }
+            }),
         );
         drop(state);
         let engine = self.clone();
@@ -215,10 +238,19 @@ impl Engine {
                 } else {
                     "Проверка завершена"
                 };
-                let message = format!(
-                    "{action}. Ответили {} из {} проверенных серверов.",
-                    progress.successful, progress.completed
-                );
+                let message = Diagnostic::format(|language| {
+                    let action = crate::diagnostic::translate(language, action);
+                    let responses = progress.successful;
+                    let total = progress.completed;
+                    match language {
+                        Language::Russian => format!(
+                            "{action}. Ответили {responses} из {total} проверенных серверов."
+                        ),
+                        Language::English => format!(
+                            "{action}. Responses received from {responses} of {total} servers."
+                        ),
+                    }
+                });
                 state.log(Severity::Info, message);
                 let next = state.book.clone();
                 if let Err(e) = state.save(&engine.0.vault, next) {
