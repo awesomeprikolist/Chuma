@@ -1,0 +1,81 @@
+// Real Rust connection lifecycle and a local-only VLESS endpoint. The fixture
+// sends no Internet traffic. The loopback protocol test checks actual data flow.
+import {setup} from './harness.mjs';
+import {createServer} from 'node:net';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+const {page,ipc,nav,shot,finish}=await setup();
+const peer=createServer(socket=>socket.destroy());
+const button=(name,root=page)=>root.getByRole('button',{name,exact:true});
+const state=async()=> (await ipc({Poll:{revision:0}})).State;
+const local=async s=>{s.listen(0,'127.0.0.1');await once(s,'listening');return s.address().port};
+try{
+  const serverPort=await local(peer);
+  const reservation=createServer(), localPort=await local(reservation);
+  reservation.close();await once(reservation,'close');
+  await page.waitForSelector('.welcome');
+  const {settings}= (await state()).snapshot;
+  await ipc({Configure:{...settings,mode:'Local',port:localPort,verify_connection:false,dns:'System',test_url:'http://127.0.0.1:'+serverPort+'/test'}});
+  await page.locator('#quick-url').fill('vless://00000000-0000-4000-8000-000000000022@127.0.0.1:'+serverPort+'?security=none&type=tcp#Local');
+  await button('Добавить').click();
+  await button('Подключить').click();
+  await button('Отключить').waitFor();
+  const original=await state();
+  const id=original.live.server;
+  assert.equal(original.live.phase,'Ready');
+  assert.equal(original.snapshot.servers[0].protocol,'VLESS');
+  await nav('Маршруты');
+  const choices=page.locator('.route-default');
+  const switchMode=async(label,mode,count)=>{
+    await button(label,choices).click();
+    await choices.locator('[aria-pressed="true"][aria-label="'+label+'"]').waitFor();
+    assert.equal(await page.getByRole('dialog').count(),0);
+    assert.equal(await page.locator('.page-head .button,.dock .changed').count(),0);
+    const s=await state();
+    assert.equal(s.live.phase,'Ready');
+    assert.equal(s.live.server,id);
+    assert.equal(s.snapshot.routing.profiles[0].fallback,mode);
+    assert.equal(s.snapshot.routing.profiles[0].rules.length,count);
+    assert.equal(s.snapshot.events.filter(e=>e.text.includes('Запуск подключения')).length,
+      original.snapshot.events.filter(e=>e.text.includes('Запуск подключения')).length,
+      'switching started another VPN session');
+  };
+  await switchMode('Напрямую','Direct',0);
+  await button('IP-адреса').click();
+  const dialog=page.getByRole('dialog');
+  await dialog.locator('textarea').fill('192.0.2.0/24');
+  await button('Добавить',dialog).click();
+  await dialog.waitFor({state:'hidden'});
+  const apply=button('Применить и переподключить');
+  await apply.waitFor();
+  await shot('routing-live');
+  await shot('routing-live-small',740,560);
+  await shot('routing-live-phone',390,844);
+  await page.setViewportSize({width:1180,height:780});
+  assert.equal((await state()).snapshot.routing.profiles[0].rules.length,0,'a draft must not break an existing session');
+  const verify=async(mode,count)=>{
+    await apply.click();
+    await page.getByText('Маршруты применены. Подключение возобновлено.',{exact:true}).waitFor({timeout:18000});
+    const s=await state();
+    assert.equal(s.live.phase,'Ready');
+    assert.equal(s.live.server,id);
+    assert.equal(s.snapshot.routing.profiles[0].fallback,mode);
+    assert.equal(s.snapshot.routing.profiles[0].rules.length,count);
+    await button('Скрыть').click();
+    await apply.waitFor({state:'hidden'});
+  };
+  await verify('Direct',1);
+  original.snapshot.events=(await state()).snapshot.events;
+  await switchMode('Через прокси','Proxy',0);
+  await switchMode('Напрямую','Direct',1);
+  await shot('routing-live-switch');
+  await nav('Подключение');
+  await button('Отключить').click();
+  await button('Подключить').waitFor();
+  const check=createServer();
+  check.listen(localPort,'127.0.0.1');await once(check,'listening');check.close();
+  console.log('Live VLESS route changes verified with the same server and independent rule lists');
+}finally{
+  peer.close();
+  await finish();
+}

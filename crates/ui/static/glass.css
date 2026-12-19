@@ -1,0 +1,194 @@
+/* Glass shares the same light source on the panel, dock and controls.
+   Large static sheets use a tint. Only floating layers sample the backdrop. */
+.shell{
+  --shine:rgb(255 249 241 / .085);
+  --glass-edge:color-mix(in srgb,var(--color) 19%,transparent);
+  --panel-tint:color-mix(in srgb,var(--surface) 80%,transparent);
+  --rim:inset 0 1px 0 #fff2,inset 0 -1px 0 #ffffff09;
+  --glass-fx:blur(20px) saturate(1.38);
+}
+.shell:not(.first-run) .body{
+  background:
+    radial-gradient(ellipse 66% 52% at 87% 29%,color-mix(in srgb,var(--tint) 7%,transparent),transparent 82%),
+    radial-gradient(ellipse 68% 69% at 20% 62%,var(--tinted),transparent 82%);
+}
+.welcome .fresco{
+  background:
+    radial-gradient(ellipse 40% 49% at 60% 48%,var(--cover-glow),transparent),
+    radial-gradient(ellipse 18% 44% at 36% 57%,#c9b9a91a,transparent);
+}
+.welcome .fresco::after{
+  content:"";position:absolute;inset:0;
+  background:
+    radial-gradient(ellipse 21% 34% at 64% 38%,color-mix(in srgb,var(--cover-glow) 86%,transparent),transparent),
+    radial-gradient(ellipse 21% 32% at 37% 70%,color-mix(in srgb,var(--cover-glow) 69%,transparent),transparent);
+}
+.frontispiece,.surface,.dock nav,.hero,.modal,.toast{
+  position:relative;isolation:isolate;
+}
+.surface,.dock nav,.toast,.modal{
+  background:
+    linear-gradient(113deg,var(--shine),transparent 27%,transparent 71%,#ffded908),
+    var(--panel-tint);
+  box-shadow:inset 0 0 0 1px var(--line),0 12px 34px -19px #0003;
+}
+.frontispiece,.dock nav,.modal,.toast{backdrop-filter:var(--glass-fx)}
+.frontispiece{
+  background:
+    radial-gradient(ellipse 78% 70% at 102% -4%,#f2c5bd29,transparent),
+    radial-gradient(ellipse 95% 85% at 92% 9%,var(--cover-glow),transparent),
+    radial-gradient(ellipse 80% 66% at 0 108%,#ddb9b01f,transparent),
+    linear-gradient(129deg,#ffede414,transparent 23%,var(--cover-sheen) 64%,#eacdc008),
+    var(--cover);
+  box-shadow:inset 0 1px 3px #fff3, inset 0 0 23px #fff1ee08,
+    inset 0 -1px 2px #ffc7c515, 0 21px 66px -15px var(--cover-shadow), inset 0 0 0 1px var(--line);
+}
+.frontispiece::before,.surface::before,.dock nav::before,.hero::before{
+  content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;
+  pointer-events:none;z-index:1;
+  background:linear-gradient(131deg,#fff8eb4f 1%,transparent 25%,var(--glass-edge) 70%,transparent 88%,#fff3e929 100%);
+  mask:linear-gradient(black 0 0) content-box,linear-gradient(black 0 0);
+  mask-composite:exclude;
+}
+.frontispiece::before,.dock nav::before{
+  background:linear-gradient(127deg,#fff6e6a1,#fcf6f534 19%,#fde9e712 40%,#fff5ee42 68%,#fff6ec0a 85%,#ffe8df73);
+}
+.miniature{filter:url("img/ink.svg#paper")}
+.frontispiece h1{text-shadow:0 4px 17px var(--entry-depth)}
+.address-entry{
+  background:var(--entry);
+  box-shadow:inset 0 1px 6px var(--entry-depth),0 1px 1px #fff2,inset 0 0 0 1px var(--line);
+  transition:box-shadow .24s;
+}
+.address-entry:focus-within{box-shadow:inset 0 1px 6px var(--entry-depth),inset 0 0 0 1px var(--tint),0 0 0 3px var(--tinted)}
+.frontispiece .button.primary:disabled{opacity:.82;background-color:var(--accent);color:white}
+.frontispiece .import-row{transition:background-color .2s,transform .18s var(--ease)}
+.dock{
+  background:radial-gradient(ellipse 400px 68px at 57% 54%,color-mix(in srgb,var(--tint) 14%,transparent),transparent 81%),var(--bg);
+}
+.dock nav{
+  background:linear-gradient(118deg,#fff4ea10,transparent 41%,#ffe7da0c),color-mix(in srgb,var(--surface) 64%,transparent);
+  box-shadow:0 6px 21px -10px #0008,inset 0 1px 2px #fff2, inset 0 -1px 1px #fff1;
+}
+.nav:hover:not(.active),.tab:hover:not(.current){background:var(--soft)}
+/* Only the translucent plate deforms. Text and icons keep their positions. */
+.dock nav{--approach:-8%}
+.dock nav.backwards{--approach:8%}
+.dock .nav.active{
+  isolation:isolate;background:transparent;box-shadow:none;
+  transition:transform .19s var(--ease);
+}
+.nav.active::before,.tabs .tab.current::before{
+  content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+  background:linear-gradient(154deg,#ffffff1a,transparent 58%,#5e423a0d),var(--color);
+  box-shadow:inset 0 1px 2px #fff5,0 1px 3px #11080524;z-index:-1;
+  animation:plate .34s cubic-bezier(.15,.83,.3,1);
+}
+.tabs .tab.current{isolation:isolate;background:transparent;box-shadow:none;transition:transform .19s var(--ease)}
+.tabs .tab.current::before{animation:segment .22s var(--ease)}
+@keyframes plate{
+  from{transform:translateX(var(--approach)) scale(1.11,.88)}
+  60%{transform:translateX(calc(var(--approach) * -.14)) scale(.99,1.025)}
+  to{transform:none}
+}
+@keyframes segment{from{transform:scale(.94,.9)}}
+.nav.active .icon{stroke-width:1.9}
+.shell.connect:not(.first-run) .body{
+  background:radial-gradient(ellipse 52% 67% at 50% 52%,var(--tinted),transparent 90%);
+}
+.servers.surface{
+  background:linear-gradient(119deg,#fff8eb09,transparent 29%,transparent 72%,#ffffff04),var(--panel-tint);
+}
+.dial-face line{transition:stroke .35s,stroke-width .35s}
+.rule-row .rule-desc small,.app-choice span{font-variant-numeric:tabular-nums}
+.button.primary,.tools .button.bright,.button.secondary,.picker,.icon-btn.outline,.action-grid .button,.switch{
+  background-image:linear-gradient(to bottom,#fff9ee0e,transparent 80%);
+  box-shadow:var(--rim);
+  border-color:var(--line);
+}
+.button.primary,.tools .button.bright,.switch.on{
+  background-image:linear-gradient(158deg,#e06c8829,transparent 57%,#2a071821);
+  box-shadow:inset 0 1px 1px #ffdbd64a,inset 0 -1px 1px #36061580,0 3px 12px -6px #3507187d;
+}
+.button.primary:not(:disabled):hover,.tools .button.bright:not(:disabled):hover{
+  background-color:var(--accent-hover);box-shadow:inset 0 1px 2px #ffdbd655,0 4px 16px -6px #78152866;
+}
+.button.secondary,.picker,.icon-btn.outline{
+  background-color:color-mix(in srgb,var(--alt) 75%,transparent);
+}
+.button.secondary:not(:disabled):hover,.picker:not(.locked):hover,.icon-btn.outline:not(:disabled):hover{background-color:var(--strong)}
+.hero-actions .mode-select{background-color:var(--picker);border-color:var(--line2)}
+.picker:focus-within{outline:0}
+.picker:has(:focus-visible),.picker:has(:open){outline:2px solid var(--focus);outline-offset:2px}
+.input,.input-icon,.tabs,.modal .import-list,.preview-box{
+  background-color:color-mix(in srgb,var(--input) 64%,transparent);
+  border-color:var(--line);box-shadow:inset 0 1px 3px #06010515,0 1px 1px #ffffff0f;
+}
+.tabs{box-shadow:inset 0 0 0 1px var(--line)}
+.page-tabs{background:color-mix(in srgb,var(--alt) 84%,transparent)}
+.input:hover:not(:focus):not(:disabled),.input-icon:hover:not(:focus-within){border-color:var(--line2)}
+.input:focus,.input-icon:focus-within{border-color:var(--focus);box-shadow:0 0 0 3px var(--tinted)}
+select.input{
+  border-radius:var(--btn-radius);font-weight:550;box-shadow:var(--rim);
+  background-color:color-mix(in srgb,var(--alt) 75%,transparent);
+}
+select.input:focus{box-shadow:0 0 0 3px var(--tinted)}
+select.input:enabled:hover{background-color:var(--hover)}
+@supports (appearance:base-select){
+  select,select::picker(select){appearance:base-select}
+  select.input{display:flex;align-items:center;justify-content:space-between;padding:0 14px;gap:8px;white-space:nowrap;overflow:hidden}
+  select::picker-icon{
+    content:"";flex:none;width:7px;height:7px;color:var(--muted);
+    border-right:1.6px solid;border-bottom:1.6px solid;
+    transform:translateY(-2px) rotate(45deg);transition:transform .19s var(--ease);
+  }
+  select:open::picker-icon{transform:translateY(2px) rotate(225deg)}
+  .picker .icon:last-of-type{transition:transform .22s var(--ease)}
+  .picker:has(:open) .icon:last-of-type{transform:rotate(180deg)}
+  select::picker(select){
+    background:linear-gradient(132deg,#fff4ee0a,transparent 35%),color-mix(in srgb,var(--surface) 90%,transparent);
+    color:var(--color); padding:5px;border:1px solid var(--line2);border-radius:20px;
+    min-width:anchor-size(width);width:max-content;max-width:calc(100vw - 28px);max-height:min(65vh,360px);
+    position-try-order:normal;margin-block:8px;backdrop-filter:var(--glass-fx);box-shadow:0 17px 44px -12px #08030566,inset 0 1px 1px #fff2;
+    font:530 13px/1.35 var(--ui);
+    transition:opacity .15s,display .15s allow-discrete,overlay .15s allow-discrete;
+    opacity:0;
+  }
+  select:open::picker(select){opacity:1}
+  @starting-style{select:open::picker(select){opacity:0}}
+  select option{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:9px 13px;gap:18px;border-radius:15px;min-height:36px;
+    background:transparent;color:var(--color);white-space:normal;overflow-wrap:anywhere;cursor:pointer;
+  }
+  select option:checked{background:var(--tinted);font-weight:630}
+  select option::checkmark{order:2;content:"";flex:none;width:5px;height:10px;border:solid var(--tint);border-width:0 1.7px 1.7px 0;transform:translateY(-1px) rotate(45deg)}
+  select option:hover,select option:focus-visible{background:var(--hover);outline:0}
+}
+.modal{
+  background:linear-gradient(130deg,var(--shine),transparent 28%),
+    radial-gradient(ellipse 70% 59% at 100% -20%,var(--tinted),transparent),
+    color-mix(in srgb,var(--surface) 91%,transparent);
+  border:1px solid var(--line2);
+  box-shadow:inset 0 1px 3px #fff2,0 24px 80px #0005;
+}
+.modal::backdrop{background:color-mix(in srgb,var(--bg) 42%,#19121133);backdrop-filter:blur(7px) saturate(.72)}
+.modal[open]{animation:open-sheet .24s var(--ease)}
+@keyframes open-sheet{from{opacity:0;transform:translateY(9px) scale(.98)}}
+.modal .group-card{background-color:color-mix(in srgb,var(--alt) 74%,transparent);padding:19px;border-radius:22px}
+.toast{
+  position:fixed;background-color:color-mix(in srgb,var(--alt) 84%,transparent);
+  animation:show-toast .25s var(--ease);
+}
+@keyframes show-toast{from{opacity:0;translate:0 12px}}
+.tun-result{margin:13px 0}
+.no-motion *,.no-motion *::after,.no-motion *::before{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+.no-motion select::picker(select),.no-motion select::picker-icon{transition:none!important}
+@media(prefers-reduced-motion:reduce){
+  select::picker(select),select::picker-icon{transition:none!important}
+}
+@media(forced-colors:active){
+  .frontispiece,.surface,.dock nav,.modal,.toast{background:Canvas;border:1px solid CanvasText;backdrop-filter:none}
+  .button,.picker,.tab,.nav,.switch,.app-choice,select.input{border:1px solid ButtonText}
+  .dock .nav.active,.tabs .tab.current,.switch.on,.app-choice.added{background:Highlight;color:HighlightText}
+}

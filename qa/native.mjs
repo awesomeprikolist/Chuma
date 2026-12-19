@@ -1,0 +1,135 @@
+// Windows WebView2 test. Only this process's temporary profile and loopback fixtures.
+import {chromium} from 'playwright-core';
+import {createServer as tcp} from 'node:net';
+import {createServer as http} from 'node:http';
+import {mkdirSync} from 'node:fs';
+import {setTimeout as delay} from 'node:timers/promises';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+
+mkdirSync('qa/artifacts',{recursive:true});
+const port=Number(process.argv[2]);
+assert(port>1024 && port<65536);
+let browser,page;
+const listen=async s=>{s.listen(0,'127.0.0.1');await once(s,'listening');return s.address().port};
+let served=0,updates=0;
+const peer=tcp(socket=>{
+  let step=0;
+  socket.on('error',()=>{});
+  socket.on('data',data=>{
+    if(step===0 && data[0]===5){step=1;socket.write(Buffer.from([5,0]));return}
+    if(step===1 && data[0]===5){step=2;socket.write(Buffer.from([5,0,0,1,127,0,0,1,0,80]));return}
+    if(step===2 && /^(GET|HEAD) /.test(data.toString('ascii'))){
+      served++;
+      setTimeout(()=>socket.end('HTTP/1.1 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'),28);
+      return;
+    }
+    socket.destroy();
+  })
+});
+const socks=await listen(peer);
+const subscription=http((req,res)=>{
+  updates++;
+  res.writeHead(200,{'Content-Type':'text/plain','Profile-Title':'Chuma QA','Subscription-Userinfo':'upload=1048576; download=5242880; total=16777216; expire=2113063200'});
+  res.end('socks5://127.0.0.1:'+socks+'#Loopback%20QA');
+});
+const sub=await listen(subscription);
+const local=tcp();const clientPort=await listen(local);local.close();
+try{
+  let endpoint;
+  for(let n=0;n<80;n++){
+    try {const response=await fetch('http://127.0.0.1:'+port+'/json/version');if(response.ok){endpoint=await response.json();break}}catch{}
+    await delay(200);
+  }
+  assert(endpoint?.webSocketDebuggerUrl,'test WebView2 endpoint did not become ready');
+  browser=await chromium.connectOverCDP(endpoint.webSocketDebuggerUrl);
+  const errors=[];
+  for(let n=0;n<60;n++){
+    page=browser.contexts().flatMap(c=>c.pages()).find(p=>/^https?:\/\/tauri\.localhost\//.test(p.url()));
+    if(page)break;
+    await delay(100);
+  }
+  assert(page,'Could not find Chuma WebView2 page');
+  page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200))});
+  page.setDefaultTimeout(11000);
+  const btn=(name,root=page)=>root.getByRole('button',{name,exact:true});
+  const nav=name=>btn(name,page.locator('.dock nav')).click();
+  const shot=async label=>{await page.waitForTimeout(300);await page.screenshot({path:'qa/artifacts/native-'+label+'.png'})};
+  await page.waitForSelector('.welcome');
+  await shot('welcome');
+  assert.equal(await page.locator('.dock .nav').count(),5);
+  assert.equal(await page.locator('.mode-select').count(),0);
+  assert.equal(await page.locator('#quick-url').getAttribute('type'),'text');
+  await nav('Маршруты');
+  await btn('Приложения').click();
+  // Check real enumeration and selection without exporting application names.
+  const programs=page.locator('.app-choices .app-choice');
+  await programs.first().waitFor();
+  assert(await programs.evaluateAll(els=>els.every(el=>/^([^\\/]+)\.exe$/i.test(el.innerText.trim()))));
+  await programs.first().click();
+  await page.locator('.app-chips .filter-chip').waitFor();
+  await page.keyboard.press('Escape');
+  await nav('Настройки');
+  await btn('Подключение',page.locator('.page-tabs')).click();
+  await page.getByLabel('Локальный порт',{exact:true}).fill(String(clientPort));
+  await btn('Проверить TUN').click();
+  await page.locator('.tun-result').filter({hasText:'Ядро приняло конфигурацию TUN'}).waitFor();
+  await shot('tun-check');
+  await btn('Дополнительно',page.locator('.page-tabs')).click();
+  await page.getByLabel('Адрес проверки',{exact:true}).fill('http://192.0.2.1/check');
+  await btn('Сохранить',page.locator('.page-head')).click();
+  await page.getByText('Настройки сохранены.').waitFor();
+  await nav('Подключение');
+  await page.locator('#quick-url').fill('http://127.0.0.1:'+sub+'/subscription');
+  assert.equal(await page.locator('.welcome .mode-select').count(),0);
+  await btn('Добавить').click();
+  await page.locator('.preview-box').waitFor();
+  assert.equal(updates,1);
+  await btn('Сохранить',page.locator('dialog')).click();
+  await page.getByText('Loopback QA').first().waitFor();
+  await btn('Источники').click();
+  await page.locator('.quota').waitFor();
+  await btn('Обновить все').click();
+  await page.getByText(/Обновлено подписок/).waitFor();
+  assert.equal(updates,2);
+  await shot('subscription');
+  await page.keyboard.press('Escape');
+  await nav('Подключение');
+  assert.deepEqual(await page.locator('.hero .mode-select option').allTextContents(),['Системный прокси','VPN · TUN']);
+  // This fixture must never touch Windows proxy settings or create a tunnel.
+  // Local remains available only through the internal API and CLI.
+  const isolated=await page.evaluate(async()=>{
+    const send=async request=>JSON.parse(await window.chumaInvoke(JSON.stringify(request)));
+    const state=async()=> (await send({Poll:{revision:0}})).State.snapshot;
+    const {settings}=await state();
+    await send({Configure:{...settings,mode:'Local'}});
+    return (await state()).settings.mode;
+  });
+  assert.equal(isolated,'Local');
+  await page.locator('.hero .mode-select').waitFor({state:'hidden'});
+  await btn('Подключить').click();
+  await page.locator('.status.verified').waitFor();
+  assert(+(await page.locator('.hero-info').innerText()).includes(clientPort));
+  assert(serveCount()>0);
+  await shot('connected');
+  await nav('Трафик');
+  await page.waitForTimeout(1350);
+  await shot('traffic');
+  await nav('Подключение');
+  await btn('Отключить').click();
+  await page.locator('.status').filter({hasText:'Не подключено'}).waitFor();
+  const proof=tcp();proof.listen(clientPort,'127.0.0.1');await once(proof,'listening');proof.close();
+  assert.deepEqual(errors,[]);
+  console.log('Windows app picker, TUN preflight, native import, refresh, settings, SOCKS peer, URL, traffic and clean disconnect passed.');
+  await btn('Закрыть').click({noWaitAfter:true}).catch(()=>{});
+}catch(e){
+  if(page && !(await page.locator('.app-picker').count().catch(()=>1))){console.error((await page.locator('body').innerText().catch(()=>'' )).slice(-600));await page.screenshot({path:'qa/artifacts/native-failed.png'}).catch(()=>{})}
+  throw e;
+}finally{
+  await browser?.close().catch(()=>{});
+  peer.close();
+  subscription.close();
+  subscription.closeAllConnections();
+}
+function serveCount(){return served}

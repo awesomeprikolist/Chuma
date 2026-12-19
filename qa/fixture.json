@@ -1,0 +1,9 @@
+[
+  {"type":"vless","tag":"🇳🇱 Амстердам","server":"ams.example.org","server_port":443,"uuid":"72f7e48d-39ee-4cd7-a908-d531cc242fa9","flow":"xtls-rprx-vision","tls":{"enabled":true,"server_name":"example.org","utls":{"enabled":true,"fingerprint":"chrome"},"reality":{"enabled":true,"public_key":"IiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiIiI","short_id":"aa32"}}},
+  {"type":"trojan","tag":"🇩🇪 Франкфурт","server":"fra.example.org","server_port":443,"password":"demo","tls":{"enabled":true}},
+  {"type":"hysteria2","tag":"🇫🇮 Хельсинки","server":"hel.example.org","server_port":443,"password":"demo","tls":{"enabled":true}},
+  {"type":"vless","tag":"🇸🇪 Стокгольм","server":"sto.example.org","server_port":443,"uuid":"72f7e48d-39ee-4cd7-a908-d531cc242fa9","tls":{"enabled":true}},
+  {"type":"shadowsocks","tag":"🇫🇷 Париж","server":"par.example.org","server_port":8388,"method":"aes-256-gcm","password":"demo"},
+  {"type":"socks","tag":"🇵🇱 Варшава","server":"waw.example.org","server_port":1080},
+  {"type":"http","tag":"🇬🇧 Лондон","server":"lon.example.org","server_port":8443,"tls":{"enabled":true}}
+]
