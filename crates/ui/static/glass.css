@@ -54,7 +54,7 @@
   background:linear-gradient(127deg,#fff6e6a1,#fcf6f534 19%,#fde9e712 40%,#fff5ee42 68%,#fff6ec0a 85%,#ffe8df73);
 }
 .miniature{filter:url("img/ink.svg#paper")}
-.frontispiece h1{text-shadow:0 4px 17px var(--entry-depth)}
+
 .address-entry{
   background:var(--entry);
   box-shadow:inset 0 1px 6px var(--entry-depth),0 1px 1px #fff2,inset 0 0 0 1px var(--line);

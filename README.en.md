@@ -33,14 +33,17 @@ If you select another server while connected, **Current** marks the active conne
 
 ## Route traffic
 
-Select **Routes** and choose the default for new connections. Each mode keeps its own list of exceptions.
+In **Routes**, open the profile menu to choose **Direct**, **Via proxy** or **Bypass Russia**. Each mode keeps its own exceptions. Custom profiles appear with both directions in the same list.
+
+**Bypass Russia** connects directly to local networks and Russian IPs and domains in four bundled rule sets. Other traffic uses the proxy. Your exceptions take priority. Switching to a different profile while connected requires **Apply and reconnect**.
 
 | Default | Unmatched traffic | New exception |
 | --- | --- | --- |
 | Direct | Direct connection | Via proxy |
 | Via proxy | Selected server | Direct |
+| Bypass Russia | Selected server | Direct |
 
-- **Apps** lets you select a running process, choose an executable or enter process names. Rules match executable names, including other processes with the same name.
+- **Apps** searches open windows, Start menu shortcuts and registered executables. Type part of a name and press Enter to add a unique match or Tab to complete its name. You can also choose an executable or enter process names. Rules match executable names, including other processes with the same name.
 - **IP addresses** accepts IPv4, IPv6 and subnets such as `192.0.2.0/24`. Use **Add rule** for domains, ports and protocols.
 - The first enabled match wins. To reach a local printer directly, turn on **Bypass proxy for LAN**.
 
@@ -48,7 +51,7 @@ Switching the default applies immediately to new connections in a saved profile.
 
 ## App icon
 
-Choose one of eight swan icons in **Settings → General → App icon**. Chuma applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, a white swan on a black background. Chuma preserves custom icons you set in a shortcut’s properties.
+Choose one of eight Chuma logo colors in **Settings → General → App icon**. Chuma applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, light lettering on a black background. Chuma preserves custom icons you set in a shortcut’s properties.
 
 Switches and menus on all Settings tabs take effect immediately. Press Enter or leave the field to apply the port, MTU, DNS server or test URL. If a value is invalid, Chuma explains the problem and restores the previous value.
 

@@ -57,16 +57,17 @@ pub async fn call(request: Request) -> Result<Reply, String> {
     serde_json::from_str(&result.as_string().ok_or("Нет ответа от приложения.")?)
         .map_err(|_| "Ошибка чтения данных Chuma.".into())
 }
-pub async fn applications(browse: bool) -> Result<Vec<String>, String> {
+pub async fn applications(browse: bool) -> Result<Vec<RouteApp>, String> {
     let response = route_apps(browse).await.map_err(|error| {
         error
             .as_string()
             .unwrap_or_else(|| "Не удалось получить список приложений.".into())
     })?;
-    Ok(js_sys::Array::from(&response)
-        .iter()
-        .filter_map(|s| s.as_string())
-        .collect())
+    js_sys::JSON::stringify(&response)
+        .ok()
+        .and_then(|s| s.as_string())
+        .and_then(|s| serde_json::from_str(&s).ok())
+        .ok_or_else(|| "Не удалось получить список приложений.".into())
 }
 pub async fn save(encoded: String) -> Result<String, String> {
     let saved = save_backup(&encoded).await.map_err(|e| {

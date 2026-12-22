@@ -265,6 +265,108 @@ fn import_throne_wrappers_and_tls_validation() {
 }
 
 #[test]
+fn russia_preset_is_offline_and_explicit_rules_win() {
+    let p = parse("socks5://192.0.2.1:1080#Example")
+        .unwrap()
+        .profiles
+        .remove(0);
+    let mut profile = Route::bypass_russia();
+    profile.rules.push(Rule {
+        kind: RuleKind::Suffix,
+        values: "example.ru".into(),
+        policy: Policy::Proxy,
+        enabled: true,
+    });
+    let settings = Settings {
+        sniff: true,
+        ..Settings::default()
+    };
+    let ordinary = config::compile(&p, None, &settings, &Route::default(), None).unwrap();
+    assert!(ordinary.sing["route"].get("rule_set").is_none());
+    for controlled in [false, true] {
+        let control = controlled.then_some(Control {
+            api_port: 12000,
+            probe_port: 12001,
+            secret: "example",
+            xray_port: 12002,
+        });
+        let plan = config::compile(&p, None, &settings, &profile, control).unwrap();
+        let route = &plan.sing["route"];
+        let sets = route["rule_set"].as_array().unwrap();
+        assert_eq!(sets.len(), 4);
+        assert!(
+            sets.iter()
+                .all(|s| s["type"] == "inline" && !s["rules"].as_array().unwrap().is_empty())
+        );
+        assert!(sets[0]["rules"][0]["ip_cidr"].as_array().unwrap().len() > 10000);
+        assert!(sets.iter().any(|s| {
+            s["rules"][0]["domain_suffix"]
+                .as_array()
+                .is_some_and(|v| v.contains(&json!("ru")))
+        }));
+        let rules = route["rules"].as_array().unwrap();
+        let ru = rules
+            .iter()
+            .position(|r| r.get("rule_set").is_some())
+            .unwrap();
+        assert!(rules[..ru].iter().any(|r| r["action"] == "hijack-dns"));
+        assert!(
+            rules[..ru]
+                .iter()
+                .any(|r| r["domain_suffix"] == json!(["example.ru"]) && r["outbound"] == "proxy")
+        );
+        assert_eq!(rules[ru - 1]["ip_is_private"], true);
+        assert_eq!(rules[ru]["outbound"], "direct");
+        assert_eq!(
+            rules[ru]["rule_set"],
+            json!([
+                "geoip-ru",
+                "geosite-ru",
+                "geosite-category-ru",
+                "geosite-ru-available-only-inside"
+            ])
+        );
+        assert_eq!(route["final"], "proxy");
+        if controlled {
+            assert_eq!(rules[ru]["clash_mode"], "chuma-proxy");
+        }
+    }
+}
+
+#[test]
+#[ignore = "checks Bypass Russia with the bundled core offline"]
+fn russia_preset_core_check() {
+    let p = parse("socks5://192.0.2.1:1080#Example")
+        .unwrap()
+        .profiles
+        .remove(0);
+    for mode in [Mode::Local, Mode::Tun] {
+        let plan = config::compile(
+            &p,
+            None,
+            &Settings {
+                mode,
+                ..Default::default()
+            },
+            &Route::bypass_russia(),
+            Some(Control {
+                api_port: 12000,
+                probe_port: 12001,
+                secret: "example",
+                xray_port: 12002,
+            }),
+        )
+        .unwrap();
+        check(
+            "sing-box",
+            &["check", "-c", "stdin", "--disable-color"],
+            &plan.sing,
+        )
+        .unwrap();
+    }
+}
+
+#[test]
 #[ignore = "checks the shipped TUN stacks without creating an adapter"]
 fn tun_stack_and_ip_matrix() {
     let p = parse("socks5://192.0.2.1:1080#Example")

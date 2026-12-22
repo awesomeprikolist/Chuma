@@ -75,7 +75,7 @@
 .theme-option:hover>.theme-sample{border-color:var(--dim)}
 .theme-option.chosen .theme-sample{outline:2px solid #9a3447;outline-offset:3px}
 .sample-art{position:absolute;inset:0 0 16px;background:url("img/chuma-evening.png") center 35%/cover}
-.sample-caption{position:relative;font:400 clamp(24px,3vw,42px)/1.6 var(--signature);margin-bottom:18px}
+.sample-caption{position:relative;width:38%;height:48%;margin-bottom:18px}
 .sample-dock{width:100%;position:absolute;bottom:0;left:0;height:18px;border-top:1px solid #ffffff24;background:#080808;display:flex;align-items:center;justify-content:center;gap:6%}
 .sample-dock i{width:8%;height:4px;border-radius:4px;background:currentColor;opacity:.46}
 .sample-light .theme-sample{background:#fffcf7;color:#241610}

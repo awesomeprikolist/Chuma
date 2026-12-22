@@ -25,6 +25,39 @@ impl App {
         }
     }
 
+    pub(super) fn select_route(&mut self, ctx: &Ctx, choice: String) {
+        let Some((kind, id)) = choice.split_once(':') else {
+            return;
+        };
+        let policy = if kind == "direct" {
+            Policy::Direct
+        } else {
+            Policy::Proxy
+        };
+        if id == self.routing.selected {
+            if id != Route::RUSSIA_ID {
+                ctx.link().send_message(Msg::Pick(Choice::Route(policy)));
+            }
+            return;
+        }
+
+        // Old profiles keep both lists. Materialize the preset only on first use
+        // so browsing the menu never changes a saved profile or a backup.
+        let was_dirty = self.route_dirty;
+        if id == Route::RUSSIA_ID && !self.routing.profiles.iter().any(|r| r.id == id) {
+            self.routing.profiles.push(Route::bypass_russia());
+        }
+        let Some(route) = self.routing.profiles.iter_mut().find(|r| r.id == id) else {
+            return;
+        };
+        route.select_default(policy);
+        self.routing.selected = id.to_owned();
+        self.route_dirty = self.routing != self.data.routing;
+        if !was_dirty && !self.live.running() && !self.live.busy() && self.route_dirty {
+            ctx.link().send_message(Msg::ApplyRoutes);
+        }
+    }
+
     pub(super) fn routes(&self, ctx: &Ctx) -> Html {
         let lang = self.lang();
         let locked = self.live.busy() || self.pending;
@@ -33,9 +66,27 @@ impl App {
         };
         let connected = self.live.running() || (self.live.busy() && self.live.server.is_some());
         let via_proxy = active.fallback == Policy::Proxy;
+        let russia = active.id == Route::RUSSIA_ID;
+        let profiles = self
+            .routing
+            .profiles
+            .iter()
+            .filter(|r| r.id != Route::RUSSIA_ID);
         let tools = html! {<>
-            <select class="input route-profile" aria-label={lang.routing_profile()} onchange={ctx.link().callback(|e|edit(move|a|{a.routing.selected=value(e);a.route_dirty=a.routing!=a.data.routing}))}>
-                {for self.routing.profiles.iter().map(|r|html!{<option selected={r.id==self.routing.selected} value={r.id.clone()}>{r.display_name(lang).to_owned()}</option>})}
+            <select class="input route-profile" aria-label={lang.routing_profile()} disabled={self.live.busy()}
+                onchange={ctx.link().callback(|e|Msg::SelectRoute(value(e)))}>
+                {for profiles.flat_map(|r| {
+                    [("proxy",Policy::Proxy),("direct",Policy::Direct)].into_iter().map(move |(key,policy)| {
+                        let mode=policy_name(lang,policy);
+                        let label=if r.id=="default" && r.name=="Основной" {
+                            mode.to_owned()
+                        } else {
+                            format!("{} · {mode}", r.display_name(lang))
+                        };
+                        html!{<option selected={r.id==active.id && active.fallback==policy} value={format!("{key}:{}",r.id)}>{label}</option>}
+                    })
+                })}
+                <option value={format!("proxy:{}",Route::RUSSIA_ID)} selected={russia}>{"Bypass Russia"}</option>
             </select>
             <button type="button" class="icon-btn outline" title={lang.routing_profiles()} aria-label={lang.routing_profiles()} onclick={open(ctx,Dialog::RouteProfiles)}>{icon("ellipsis")}</button>
             if self.route_dirty{
@@ -45,19 +96,6 @@ impl App {
                 </button>
             }
         </>};
-        let default_path = |policy: Policy| {
-            let n = active.count_for(policy);
-            html! {
-                <button type="button" class={classes!("tab",(active.fallback==policy).then_some("current"))}
-                    aria-label={policy_name(lang, policy)}
-                    aria-pressed={(active.fallback==policy).to_string()}
-                    disabled={self.live.busy() && !self.route_dirty}
-                    onclick={ctx.link().callback(move |_| Msg::Pick(Choice::Route(policy)))}>
-                    {policy_name(lang, policy)}
-                    if n>0 {<span class="mode-total" aria-hidden="true">{n}</span>}
-                </button>
-            }
-        };
         let add = |kind: RuleKind| {
             click(ctx, move |a| {
                 a.open(Dialog::Rule(None));
@@ -72,20 +110,15 @@ impl App {
                 <div class="info-line">{icon("info")}{lang.reconnect_hint()}</div>
             }
             <section class="surface route-base">
-                <div class="route-default">
-                    <span>{lang.default_label()}</span>
-                    <div class="tabs" role="group" aria-label={lang.default_route()}>
-                        {default_path(Policy::Direct)}{default_path(Policy::Proxy)}
-                    </div>
-                </div>
-                if via_proxy {
+                if via_proxy && !russia {
                     <div class="lan-setting">
                         <span>{lang.bypass_lan()}</span>
                         {switch(active.bypass_lan,lang.bypass_lan(),click(ctx,|a|a.route_edit(|r|r.bypass_lan = !r.bypass_lan)),false)}
                     </div>
                 }
                 <p class="route-summary" aria-live="polite">
-                    {if via_proxy && active.bypass_lan {lang.proxy_lan_hint()}
+                    {if russia {lang.russia_hint()}
+                     else if via_proxy && active.bypass_lan {lang.proxy_lan_hint()}
                      else if via_proxy {lang.proxy_hint()}
                      else {lang.direct_hint()}}
                 </p>
@@ -110,10 +143,6 @@ impl App {
                     let summary = r.values.split([',',';','\n']).map(str::trim).filter(|v|!v.is_empty()).collect::<Vec<_>>().join(" · ");
                     let summary = if r.kind==RuleKind::Network {summary.to_uppercase()}else{summary};
                     let toggle=click(ctx,move|a|a.route_edit(|route|if let Some(row)=route.rules.get_mut(i){row.enabled = !row.enabled}));
-                    let shift=|up:bool|click(ctx,move|a|a.route_edit(|route|{
-                        let target=if up{i.saturating_sub(1)}else{i+1};
-                        if i<route.rules.len()&&target<route.rules.len(){route.rules.swap(i,target)}
-                    }));
                     html!{
                         <div class={classes!("rule-row",(!r.enabled).then_some("disabled"))}>
                             {switch(r.enabled,&lang.rule_summary(i+1,rule_name(lang, r.kind)),toggle,false)}
@@ -128,8 +157,6 @@ impl App {
                                 {policies(lang, r.policy)}
                             </select>
                             <div class="row-actions">
-                                <button type="button" class="icon-btn" title={lang.move_up()} aria-label={lang.move_up()} disabled={i==0} onclick={shift(true)}>{icon("arrow-up")}</button>
-                                <button type="button" class="icon-btn" title={lang.move_down()} aria-label={lang.move_down()} disabled={i+1==active.rules.len()} onclick={shift(false)}>{icon("arrow-down")}</button>
                                 <button type="button" class="icon-btn" title={lang.edit()} aria-label={lang.edit_rule()} onclick={open(ctx,Dialog::Rule(Some(i)))}>{icon("pencil")}</button>
                                 <button type="button" class="icon-btn danger-text" title={lang.remove()} aria-label={lang.remove_rule()} onclick={click(ctx,move|a|a.route_edit(|route|{if i<route.rules.len(){route.rules.remove(i);}}))}>{icon("trash-2")}</button>
                             </div>
@@ -168,7 +195,7 @@ impl App {
                 <button class="import-row" type="button" onclick={open(ctx,Dialog::RouteJson)}>
                     {icon("braces")}<span class="row-desc">{lang.edit_json()}</span>{chevron()}
                 </button>
-                <button class="import-row error-text" type="button" disabled={self.routing.profiles.len()<=1} onclick={open(ctx,Dialog::DeleteRoute)}>
+                <button class="import-row error-text" type="button" disabled={self.routing.selected==Route::RUSSIA_ID || self.routing.profiles.iter().filter(|p|p.id!=Route::RUSSIA_ID).count()<=1} onclick={open(ctx,Dialog::DeleteRoute)}>
                     {icon("trash-2")}<span class="row-desc">{lang.delete_current_profile()}</span>{chevron()}
                 </button>
             </div>

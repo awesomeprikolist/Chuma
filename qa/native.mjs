@@ -114,7 +114,22 @@ try{
   const programs=page.locator('.app-choices .app-choice');
   await programs.first().waitFor();
   assert(await programs.evaluateAll(els=>els.every(el=>/^([^\\/]+)\.exe$/i.test(el.innerText.trim()))));
-  await programs.first().click();
+  await page.waitForFunction(()=>[...document.querySelectorAll('.app-choice .program-icon')].some(img=>img.naturalWidth===32));
+  const telegram=btn('Telegram.exe');
+  if(await telegram.count()){
+    const search=page.getByLabel('Поиск приложений',{exact:true});
+    await search.fill('Telegram.exe');
+    await telegram.locator('.program-icon').waitFor();
+    // A snapshot may show this one known example, never the user's app list.
+    if(await programs.count()===1 && await telegram.isVisible()){
+      await page.getByRole('dialog').screenshot({path:'qa/artifacts/telegram-picker.png',animations:'disabled'});
+    }
+    await search.press('Enter');
+    await btn('Убрать Telegram.exe').locator('.program-icon').waitFor();
+    console.log('Telegram.exe selected by name with its actual Windows icon.');
+  }else{
+    await programs.first().click();
+  }
   await page.locator('.app-chips .filter-chip').waitFor();
   await page.keyboard.press('Escape');
   await nav('Настройки');

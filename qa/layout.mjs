@@ -81,7 +81,7 @@ try{
       await page.getByRole('dialog').getByRole('button',{name:label('Добавить','Add'),exact:true}).click();
       await page.locator('.rule-row').first().waitFor();
       await examine('routes-edited',subsets);
-      await page.getByRole('button',{name:label('Напрямую','Direct'),exact:true}).click();
+      await page.locator('.route-profile').selectOption({label:label('Напрямую','Direct')});
       await examine('routes-direct',subsets);
       await page.getByRole('button',{name:label('IP-адреса','IP addresses'),exact:true}).click();
       await page.getByRole('dialog').locator('textarea').fill('192.0.2.5, 2001:db8::/32');

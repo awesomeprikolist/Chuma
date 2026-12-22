@@ -166,6 +166,16 @@ pub enum Policy {
     Reject,
 }
 
+/// Transient picker data. Rules store executable basenames only.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct RouteApp {
+    pub name: String,
+    #[serde(default)]
+    pub label: String,
+    #[serde(default)]
+    pub icon: Option<String>,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Rule {
     pub kind: RuleKind,
@@ -189,6 +199,19 @@ pub struct Route {
 }
 
 impl Route {
+    /// Reserved identity for the built-in profile. User profiles with the
+    /// same display name never acquire geographic rules by accident.
+    pub const RUSSIA_ID: &'static str = "chuma:bypass-russia";
+
+    pub fn bypass_russia() -> Self {
+        Self {
+            id: Self::RUSSIA_ID.into(),
+            name: "Bypass Russia".into(),
+            bypass_lan: true,
+            ..Self::default()
+        }
+    }
+
     pub fn display_name(&self, language: Language) -> &str {
         if self.id == "default" && self.name == "Основной" {
             language.text("Основной", "Default")
@@ -198,6 +221,9 @@ impl Route {
     }
 
     pub fn select_default(&mut self, policy: Policy) {
+        if self.id == Self::RUSSIA_ID {
+            return;
+        }
         if self.fallback != policy && policy != Policy::Reject {
             std::mem::swap(&mut self.rules, &mut self.other_rules);
             self.fallback = policy;

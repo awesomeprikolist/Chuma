@@ -1,14 +1,11 @@
 .route-fields{display:contents;border:none;padding:0;margin:0;min-width:0}
-.route-profile.input{width:clamp(135px,17vw,208px);height:40px}
-.route-base,.route-default,.lan-setting,.app-search,.app-chips,.app-choice{
+.route-profile.input{width:clamp(175px,23vw,264px);max-width:100%;text-overflow:ellipsis;height:40px}
+.route-base,.lan-setting,.app-search,.app-chips,.app-choice{
   display:flex;align-items:center;gap:12px;
 }
 .route-base{justify-content:space-between;padding:18px var(--inset);gap:12px 20px;flex-wrap:wrap}
-.route-default,.lan-setting{font-weight:560}
-.route-default{gap:18px}
-.route-default .tab{gap:8px}
-.route-default .mode-total{font-size:11px;font-variant-numeric:tabular-nums;opacity:.65}
-.route-summary{flex:1 0 100%;font-size:13px;font-weight:450;line-height:1.55;color:var(--muted);margin:0}
+.lan-setting{font-weight:560}
+.route-summary{flex:1 1 370px;order:-1;font-size:13px;font-weight:450;line-height:1.55;color:var(--muted);margin:0}
 .routes .info-line{font-size:13px;line-height:1.5}
 .routes .info-line .icon{flex:none}
 @media (max-width:950px){
@@ -23,7 +20,6 @@
   .route-summary{font-size:12px}
 }
 @media (max-width:530px){
-  .route-default .mode-total{display:none}
   .rules-title .actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
   .rules-title .actions .button:first-child{grid-column:span 2}
   .rules-title .actions .button{min-width:0}
@@ -57,6 +53,10 @@
   height:43px;justify-content:flex-start;gap:9px;padding:0 12px;
   color:var(--muted);font-size:13px;border-radius:16px;
 }
+.program-icon{flex:none;width:22px;height:22px;object-fit:contain}
+.app-chips .program-icon{width:16px;height:16px}
+.app-choice.suggestion{background:var(--soft);color:var(--color)}
+.app-choice kbd{margin-left:auto;color:var(--muted);font:inherit;font-size:11px}
 .app-choice:focus-visible{outline-offset:-2px}
 .app-choice .icon{width:16px;height:16px;color:var(--dim)}
 .app-choice .icon:last-child{margin-left:auto}
@@ -69,7 +69,7 @@
 .transport-tabs .tab{flex:1}
 @media(min-width:701px) and (max-width:1179px){.shell{--dock:68px}}
 @media(max-width:940px){
-  .route-default,.lan-setting{width:100%;justify-content:space-between}
+  .lan-setting{width:100%;justify-content:space-between}
   .route-base{gap:15px}
   .routes .page-head{flex-wrap:wrap;gap:14px}
 }
@@ -81,16 +81,13 @@
   .rules-title{flex-wrap:wrap;gap:14px}
   .rules-title .actions{gap:8px}
   .rules-title .actions .button{font-size:12px;padding-inline:12px;gap:6px}
-  .route-default{flex-wrap:wrap;gap:11px}
-  .route-default .tab{padding-inline:13px}
   .shell{--dock:72px}
 }
 @media(max-width:520px){
   .shell{--dock:66px}
   .dock nav{max-width:354px}
   .head-tools{justify-content:flex-start}
-  .route-default .tabs,.routes .page-head .head-tools .route-profile{flex:auto}
-  .route-default .tab{flex:1}
+  .routes .page-head .head-tools .route-profile{flex:auto}
   .app-search{flex-wrap:wrap;gap:9px}
   .app-search .button{flex:auto}
   .app-choices{grid-template-columns:1fr}
@@ -104,7 +101,6 @@
   .rules-title .actions .icon{display:none}
   .rule-row .row-actions .icon-btn{width:29px}
   .rule-row select.policy{font-size:12px;padding-inline:10px}
-  .route-default .tab{padding:0 8px;font-size:12px}
 }
 .rule-row select.policy.error-text{color:var(--alert)}
 .rule-row .rule-desc small{text-align:left}

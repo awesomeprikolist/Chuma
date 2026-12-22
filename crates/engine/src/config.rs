@@ -38,7 +38,12 @@ pub fn validate_settings(s: &Settings) -> Result<()> {
     Ok(())
 }
 pub fn validate_routing(routes: &Routing) -> Result<()> {
-    if routes.active().is_none() || routes.profiles.len() > 32 {
+    let custom = routes
+        .profiles
+        .iter()
+        .filter(|r| r.id != Route::RUSSIA_ID)
+        .count();
+    if routes.active().is_none() || !(1..=32).contains(&custom) {
         return Err("Выберите один из профилей маршрутизации. Допустимо до 32 профилей.".into());
     }
     let mut ids = std::collections::HashSet::new();
@@ -46,6 +51,17 @@ pub fn validate_routing(routes: &Routing) -> Result<()> {
         label(&route.name)?;
         if route.id.is_empty() || route.id.len() > 128 || !ids.insert(&route.id) {
             return Err("Идентификаторы маршрутов должны быть уникальны.".into());
+        }
+        if route.id == Route::RUSSIA_ID
+            && (route.fallback != Policy::Proxy
+                || !route.bypass_lan
+                || !route.other_rules.is_empty())
+        {
+            return Err(crate::Diagnostic::Formatted {
+                ru: "Для Bypass Russia нужны прокси по умолчанию и прямой доступ к локальной сети."
+                    .into(),
+                en: "Bypass Russia requires a proxy by default and direct LAN access.".into(),
+            });
         }
         if route.fallback == Policy::Reject {
             return Err("Выберите прокси или прямое соединение для остальных адресов.".into());
@@ -267,10 +283,11 @@ pub fn compile(
     if s.sniff {
         rules.push(json!({"action":"sniff","timeout":"300ms"}))
     }
+    let russia = route.id == Route::RUSSIA_ID;
+    if (tun || russia) && s.sniff {
+        rules.push(json!({"protocol":"dns","action":"hijack-dns"}))
+    }
     if tun {
-        if s.sniff {
-            rules.push(json!({"protocol":"dns","action":"hijack-dns"}))
-        }
         rules.push(json!({"port":53,"action":"hijack-dns"}));
         if !s.ipv6 {
             rules.push(json!({"ip_version":6,"action":"reject"}))
@@ -324,6 +341,14 @@ pub fn compile(
     // Common rules (verification, DNS and tunnel protection) always run first.
     // The local controller can change which saved list is active atomically.
     // Standalone exports have no controller and contain only the selected list.
+    // Keep exports self-contained and use the exact same data for offline starts.
+    // The four inline sing-box rule sets and their sources are in THIRD-PARTY.md.
+    let sets: Vec<Value> = if russia {
+        serde_json::from_str(include_str!("bypass-russia.json"))
+            .expect("bundled Bypass Russia rule sets")
+    } else {
+        Vec::new()
+    };
     let mut find_process = xray.is_some() && tun;
     for (policy, list) in [
         (route.fallback, &route.rules),
@@ -339,6 +364,10 @@ pub fn compile(
         }
         if route.bypass_lan && policy == Policy::Proxy {
             rules.push(json!({"ip_is_private":true,"action":"route","outbound":"direct"}))
+        }
+        if russia && policy == Policy::Proxy {
+            let tags: Vec<_> = sets.iter().map(|set| &set["tag"]).collect();
+            rules.push(json!({"rule_set":tags,"action":"route","outbound":"direct"}));
         }
         if control.is_some() {
             rules.push(json!({"action":"route","outbound":target(policy)}));
@@ -361,6 +390,9 @@ pub fn compile(
         "inbounds":inbounds,"outbounds":outs,
         "route":{"rules":rules,"find_process":find_process,"auto_detect_interface":tun,"default_domain_resolver":"bootstrap","final":if control.is_some(){"proxy"}else{target(route.fallback)}}
     });
+    if russia {
+        doc["route"]["rule_set"] = Value::Array(sets);
+    }
     if !endpoints.is_empty() {
         doc["endpoints"] = json!(endpoints)
     }

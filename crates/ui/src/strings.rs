@@ -279,10 +279,9 @@ pub(super) trait Labels: Copy {
         block: "Блокировать" => "Block";
         apply_reconnect: "Применить и переподключить" => "Apply and reconnect";
         reconnect_hint: "При применении правил соединение с текущим сервером ненадолго прервётся." => "Applying these rules will briefly interrupt your connection.";
-        default_label: "По умолчанию" => "Default";
-        default_route: "Маршрут по умолчанию" => "Default route";
         bypass_lan: "Локальная сеть напрямую" => "Bypass proxy for LAN";
         proxy_lan_hint: "Через прокси пойдёт весь трафик, кроме локальной сети и исключений из списка." => "All traffic goes through the proxy except local network traffic and the exceptions below.";
+        russia_hint: "Российские домены, IP-адреса и локальная сеть идут напрямую. Остальной трафик идёт через прокси. Исключения ниже имеют приоритет." => "Russian domains, Russian IPs and local networks connect directly. Other traffic uses the proxy. The exceptions below take priority.";
         proxy_hint: "Через прокси пойдёт весь трафик, кроме исключений из списка." => "All traffic goes through the proxy except the items below.";
         direct_hint: "Через прокси пойдут только выбранные приложения и адреса. Остальной трафик идёт напрямую." => "Only selected apps and addresses use the proxy. All other traffic goes directly.";
         exceptions: "Исключения" => "Exceptions";
@@ -291,8 +290,6 @@ pub(super) trait Labels: Copy {
         direct_exceptions: "Что подключать напрямую?" => "What should bypass the proxy?";
         proxy_exceptions: "Что подключать через прокси?" => "What should use the proxy?";
         exceptions_hint: "Выберите приложения, укажите IP-адреса или добавьте правило для сайтов, портов и протоколов." => "Choose apps, enter IP addresses or add a rule for websites, ports or protocols.";
-        move_up: "Выше" => "Move up";
-        move_down: "Ниже" => "Move down";
         edit: "Изменить" => "Edit";
         remove_rule: "Убрать правило" => "Remove rule";
         rules_hint: "Действует первое совпадение сверху вниз. У каждого режима свой список." => "The first matching rule wins, from top to bottom. Each mode has its own list.";
@@ -305,8 +302,8 @@ pub(super) trait Labels: Copy {
         app_search_placeholder: "Поиск или имя программы.exe" => "Search or enter app.exe";
         search_apps: "Поиск приложений" => "Search apps";
         choose_exe: "Выбрать .exe" => "Choose .exe";
-        running_apps: "Открытые приложения" => "Open apps";
-        no_apps: "Откройте приложение, укажите имя или выберите файл." => "Open an app, enter its name or choose a file.";
+        running_apps: "Установленные и открытые" => "Installed and running";
+        no_apps: "Укажите имя приложения или выберите файл .exe." => "Enter an app name or choose an .exe file.";
         process_hint: "Правило действует для всех процессов с этим именем." => "This rule applies to all processes with this name.";
         tun_hint: " Для программ без поддержки прокси используйте VPN · TUN." => " Use VPN · TUN for apps without proxy support.";
         domains: "Домены или ссылки" => "Domains or URLs";

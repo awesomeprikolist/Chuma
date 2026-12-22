@@ -42,6 +42,12 @@ impl Engine {
         if current.id != profile {
             return Err("Профиль маршрутов изменился. Выберите режим ещё раз.".into());
         }
+        if current.id == Route::RUSSIA_ID && policy != Policy::Proxy {
+            return Err(Diagnostic::Formatted {
+                ru: "Для прямого соединения выберите другой профиль маршрутов.".into(),
+                en: "Choose another routing profile to use a direct connection.".into(),
+            });
+        }
         let previous = current.fallback;
         if previous == policy {
             return Ok(Reply::Done(String::new()));

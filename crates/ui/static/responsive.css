@@ -18,7 +18,6 @@
   .dock{padding:0 16px}
   .dock-info.live-summary>span:last-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .dock-info.live-summary{height:36px;width:36px}
-  .dock .brand span{font-size:34px}
   .welcome .evening{width:118%;max-width:none;left:-9%}
   .hero-content{max-width:48vw}
   .hero .evening{width:114%;left:-7%;max-width:none;right:auto}
@@ -86,7 +85,6 @@
   .server-table{--row-height:46px}
   .welcome{padding:12px 0}
   .frontispiece{padding:17px 20px}
-  .frontispiece h1{font-size:64px}
   .frontispiece .quick-url{margin-top:9px}
   .frontispiece .import-list{margin-top:11px}
   .frontispiece .import-row{height:37px;font-size:13px}
@@ -108,7 +106,6 @@
   .frontispiece{width:min(82vw,370px)}
   .welcome .evening{inset:0 auto auto 0;width:100%;margin:0;mask-image:linear-gradient(transparent,black 16%,black 68%,transparent)}
   .welcome{padding:clamp(110px,29vw,190px) 0 30px}
-  .frontispiece h1{font-size:76px}
   .hero{padding:clamp(80px,23vw,160px) 0 22px; border-radius:var(--surface-radius)}
   .hero-content{max-width:86vw}
   .hero h2{font-size:clamp(30px,7.6vw,38px)}

@@ -13,6 +13,11 @@ const previews = 'crates/ui/static/img/app-icons';
 mkdirSync(previews,{recursive:true});
 mkdirSync(output+'/variants',{recursive:true});
 copyFileSync('assets/chuma.svg','crates/ui/static/img/chuma.svg');
+// Use the same lettering as a color mask in the dock, welcome and theme previews.
+const lettering = svg.match(/<path [\s\S]*?\/>/)?.[0];
+if (!lettering) throw new Error('Missing Chuma wordmark');
+writeFileSync('crates/ui/static/img/wordmark.svg',
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="45 226 550 188">'+lettering+'</svg>\n');
 
 // Generate the thumbnail, tray image and all Windows DPI sizes from the same
 // drawing. Onyx doubles as the default application and installer resource.

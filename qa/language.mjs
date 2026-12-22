@@ -156,8 +156,8 @@ try{
   await close();
   await nav('Routes');
   await english('routes');
-  await click('Direct');
-  await page.locator('.route-default [aria-pressed="true"][aria-label="Direct"]').waitFor();
+  await page.locator('.route-profile').selectOption({label:'Direct'});
+  await page.waitForFunction(()=>document.querySelector('.route-profile:enabled')?.value==='direct:default');
   assert.equal(await page.locator('.page-head .button,.dock .changed').count(),0);
   await click('Apps');
   await page.locator('.app-choice').first().click();

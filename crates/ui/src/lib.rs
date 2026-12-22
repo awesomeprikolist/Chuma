@@ -244,6 +244,7 @@ enum Msg {
     Pick(Choice),
     FinishField,
     Release(releases::Action),
+    SelectRoute(String),
     ApplyRoutes,
 }
 impl App {
@@ -675,6 +676,7 @@ impl Component for App {
                 self.picks.push_back(choice);
                 self.flush_picks(ctx);
             }
+            Msg::SelectRoute(choice) => self.select_route(ctx, choice),
             Msg::ApplyRoutes => {
                 if self.pending || self.live.busy() || !self.route_dirty {
                     return false;
@@ -965,7 +967,7 @@ impl Component for App {
     fn view(&self, ctx: &Ctx) -> Html {
         let lang = self.lang();
         if !self.ready {
-            return html! {<div class="boot"><img alt="" src="img/chuma.svg"/><strong>{"Chuma"}</strong>
+            return html! {<div class="boot"><strong>{"Chuma"}</strong>
                 if !self.error.is_empty(){<p>{strings::feedback(lang, &self.error).to_owned()}</p>}else{{spin()}}
             </div>};
         }

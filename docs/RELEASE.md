@@ -1,23 +1,17 @@
-## Chuma 0.1.7 для Windows x64
+## Chuma 0.1.8 для Windows x64
 
-Переходы между разделами, вкладками и серверами стали плавнее. Анимации включены по умолчанию, даже если в Windows они отключены. Если вы уже отключили их в Chuma, ваш выбор сохранится.
+- Новый логотип Chuma доступен во всех восьми расцветках. Цвет, выбранный ранее, сохраняется.
+- В разделе **Маршруты** выберите **Через прокси**, **Напрямую** или **Bypass Russia** из одного списка. Убраны отдельные кнопки переключения и стрелки в строках правил.
+- **Bypass Russia** направляет российские домены и IP-адреса из четырёх встроенных списков и локальную сеть напрямую. Другой трафик идёт через прокси. Пользовательские исключения применяются первыми.
+- В списке приложений появились значки и программы, которые сейчас закрыты. Начните вводить название. Tab дополнит его, а Enter добавит единственное совпадение в правило. Если программы нет в списке, можно по-прежнему выбрать файл .exe вручную.
 
-- Тумблер **Плавные переходы** находится в **Настройки → Основные** под значками приложения.
-- Переключатели и списки в настройках применяются сразу. Чтобы сохранить текст или число, нажмите Enter или перейдите в другое поле.
-- Когда выбран другой сервер, метки **Сейчас** и **Следующий** показывают, через какой сервер идёт трафик и какой будет использован при следующем подключении.
-- Кнопка **Проверить** показывает число серверов для проверки. В узком окне все способы импорта доступны через **Добавить**.
+При смене профиля во время подключения подтвердите **Применить и переподключить**. На время переподключения передача данных через VPN прервётся.
 
-Для обновления нажмите **Обновить сейчас** в Chuma. Для ручной установки закройте Chuma через трей и запустите **Chuma-Setup-x64.exe**. Подписки и настройки сохранятся.
+## Chuma 0.1.8 for Windows x64
 
-## Chuma 0.1.7 for Windows x64
+- The new Chuma wordmark is available in all eight icon colors. Your choice is preserved.
+- Use the profile menu in **Routes** to choose **Via proxy**, **Direct** or **Bypass Russia**. The separate mode buttons and rule arrows have been removed.
+- **Bypass Russia** routes local networks and Russian domains and IPs from four bundled lists directly. Other traffic uses the proxy. Custom exceptions take priority.
+- The app picker shows icons and can find installed apps even when closed. Type a name and press Tab to complete it or Enter to add a unique match. You can still select an executable manually.
 
-Switching pages, tabs and servers is smoother. Animations are on by default even if Windows animations are off. If you already turned them off in Chuma, your preference is preserved.
-
-- Find **Smooth transitions** below the app icons in **Settings → General**.
-- Switches and menus in Settings take effect immediately. Press Enter or leave a field to save text or numbers.
-- When you select a different server while connected, labels distinguish the active server from the one selected for your next connection.
-- The test button shows how many servers will be checked. All import options are available under **Add** in narrow windows.
-
-Choose **Update now** in Chuma. For a manual installation, quit Chuma from the tray and run **Chuma-Setup-x64.exe**. Your subscriptions and settings are preserved. The built-in updater verifies the release signature. The installer has no Windows Authenticode certificate.
-
-[English guide](https://github.com/awesomeprikolist/Chuma/blob/v0.1.7/README.en.md) · [Руководство](https://github.com/awesomeprikolist/Chuma/blob/v0.1.7/README.md)
+Switching profiles while connected requires **Apply and reconnect**. This briefly interrupts VPN traffic.

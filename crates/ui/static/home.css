@@ -29,8 +29,7 @@
     border-radius:38px;isolation:isolate;
 }
 .frontispiece h1 {
-    font:400 clamp(74px,7.15vw,108px)/1.46 var(--signature);letter-spacing:normal;
-    text-align:center;margin:0;padding:0;
+    width:min(73%,240px);height:clamp(78px,9vw,122px);margin:0 auto;padding:0;
 }
 .quick-url{margin-top:clamp(12px,1.9vh,24px)}
 .welcome-language {

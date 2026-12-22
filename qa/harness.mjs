@@ -50,15 +50,19 @@ export async function setup() {
     return r.fulfill({body:readFileSync(file),contentType:type});
   });
   await page.exposeFunction('__testRpc',call);
-  await page.addInitScript(()=>{
+  await page.addInitScript(icon=>{
     window.__TAURI__={core:{invoke:async(op,args)=>{
        if(op==='check_app_update')return null;
        if(op==='read_clipboard')return navigator.clipboard.readText();
-       if(op==='route_apps')return args.browse?['Music.exe','My Game.exe']:['Browser.exe','Mail.exe','Photos.exe','Terminal.exe'];
+       if(op==='route_apps'){
+         const apps=(args.browse?['Music.exe','My Game.exe']:['Browser.exe','Mail.exe','Photos.exe','Terminal.exe']).map(name=>({name}));
+         if(!args.browse)apps.push({name:'Telegram.exe',label:'Telegram Desktop',icon});
+         return apps;
+       }
        if(op!=='exchange')throw new Error('test command rejected');
        try{return await window.__testRpc(args.payload)}catch(e){throw typeof e==='string'?e:e.message}
     }},window:{getCurrentWindow:()=>({})}};
-  });
+  },'data:image/png;base64,'+readFileSync(resolve(content,'img/app-icons/sapphire.png')).toString('base64'));
   await page.goto('https://chuma.test/');
   const shot=async(name,w=1180,h=780)=>{
     await page.setViewportSize({width:w,height:h});

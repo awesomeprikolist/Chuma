@@ -96,7 +96,7 @@ pub fn clear(hwnd: HWND) {
     }
 }
 
-fn folder(id: &GUID) -> Result<PathBuf> {
+pub(super) fn folder(id: &GUID) -> Result<PathBuf> {
     // SAFETY: copy the known-folder path before releasing the COM allocation.
     unsafe {
         let path = SHGetKnownFolderPath(id, KF_FLAG_DONT_VERIFY, None)?;
@@ -119,7 +119,7 @@ fn notify(path: &Path) {
     }
 }
 
-fn read_path(buffer: &[u16]) -> PathBuf {
+pub(super) fn read_path(buffer: &[u16]) -> PathBuf {
     let end = buffer.iter().position(|&n| n == 0).unwrap_or(buffer.len());
     OsString::from_wide(&buffer[..end]).into()
 }

@@ -25,10 +25,10 @@ try{
   assert.equal(original.live.phase,'Ready');
   assert.equal(original.snapshot.servers[0].protocol,'VLESS');
   await nav('Маршруты');
-  const choices=page.locator('.route-default');
+  const choices=page.locator('.route-profile');
   const switchMode=async(label,mode,count)=>{
-    await button(label,choices).click();
-    await choices.locator('[aria-pressed="true"][aria-label="'+label+'"]').waitFor();
+    await choices.selectOption({label});
+    await page.waitForFunction(mode=>document.querySelector('.route-profile:enabled')?.value===mode+':default',mode.toLowerCase());
     assert.equal(await page.getByRole('dialog').count(),0);
     assert.equal(await page.locator('.page-head .button,.dock .changed').count(),0);
     const s=await state();
@@ -69,6 +69,16 @@ try{
   await switchMode('Через прокси','Proxy',0);
   await switchMode('Напрямую','Direct',1);
   await shot('routing-live-switch');
+  // A different profile requires consent to reconnect. Its bundled rule sets
+  // must load offline without losing either list from the original profile.
+  await choices.selectOption({label:'Bypass Russia'});
+  await apply.waitFor();
+  assert.equal((await state()).snapshot.routing.selected,'default');
+  await verify('Direct',1);
+  assert.equal((await state()).snapshot.routing.selected,'chuma:bypass-russia');
+  await choices.selectOption({label:'Напрямую'});
+  await verify('Direct',1);
+  assert.equal((await state()).snapshot.routing.selected,'default');
   // The download is a test double. The VLESS connection is real and local.
   await page.evaluate(()=>{
     const api=window.__TAURI__.core, invoke=api.invoke;

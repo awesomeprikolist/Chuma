@@ -2,9 +2,48 @@ use super::*;
 
 #[derive(Default)]
 pub(crate) struct Apps {
-    names: Vec<String>,
+    entries: Vec<RouteApp>,
     search: String,
     request: Option<f64>,
+}
+
+impl Apps {
+    fn find(&self, name: &str) -> Option<&RouteApp> {
+        self.entries
+            .iter()
+            .find(|app| app.name.eq_ignore_ascii_case(name))
+    }
+    fn matches<'a>(&'a self, query: &str) -> impl Iterator<Item = &'a RouteApp> {
+        self.entries.iter().filter(move |app| {
+            app.name.to_lowercase().contains(query) || app.label.to_lowercase().contains(query)
+        })
+    }
+    fn completion(&self, input: &str) -> Option<&RouteApp> {
+        let q = input.trim().to_lowercase();
+        if q.is_empty() || q.contains(['/', '\\', ',', ';', '\n']) {
+            return None;
+        }
+        if let Some(app) = self.entries.iter().find(|a| {
+            let name = a.name.to_lowercase();
+            name == q || name.strip_suffix(".exe") == Some(&q) || a.label.to_lowercase() == q
+        }) {
+            return Some(app);
+        }
+        let mut matches = self.matches(&q);
+        let first = matches.next()?;
+        matches.next().is_none().then_some(first)
+    }
+}
+
+fn app_icon(app: Option<&RouteApp>) -> Html {
+    if let Some(src) = app
+        .and_then(|app| app.icon.as_ref())
+        .filter(|s| s.starts_with("data:image/png;base64,"))
+    {
+        html! {<img class="program-icon" src={src.clone()} alt="" draggable="false"/>}
+    } else {
+        icon("panels-top-left")
+    }
 }
 
 // Rules store only executable names. Removing a chip and toggling a listed
@@ -28,12 +67,17 @@ fn update_selection(rule: &mut Rule, name: &str, add: bool) {
 }
 
 impl App {
-    fn add_named_apps(&mut self) {
+    fn add_named_apps(&mut self, complete: bool) {
         let Some(rule) = self.form.rule.as_mut() else {
             return;
         };
         let apps = &mut self.form.apps;
         let typed = std::mem::take(&mut apps.search);
+        if complete && let Some(app) = apps.completion(&typed) {
+            update_selection(rule, &app.name, true);
+            self.error.clear();
+            return;
+        }
         // Keep the casing returned by Windows. Enter also accepts a pasted list
         // of absolute paths, but only executable basenames enter the rule.
         let mut selected: Vec<_> = values(&rule.values)
@@ -58,12 +102,7 @@ impl App {
             };
             let key = name.to_lowercase();
             if seen.insert(key.clone()) {
-                let name = apps
-                    .names
-                    .iter()
-                    .find(|app| app.to_lowercase() == key)
-                    .cloned()
-                    .unwrap_or(name);
+                let name = apps.find(&name).map(|app| app.name.clone()).unwrap_or(name);
                 selected.push(name);
             }
         }
@@ -98,12 +137,15 @@ impl App {
                 };
                 match reply {
                     Ok(names) if browse => {
-                        for name in names {
-                            update_selection(rule, &name, true)
+                        for app in names {
+                            update_selection(rule, &app.name, true);
+                            if a.form.apps.find(&app.name).is_none() {
+                                a.form.apps.entries.push(app);
+                            }
                         }
                         a.form.apps.search.clear();
                     }
-                    Ok(names) => a.form.apps.names = names,
+                    Ok(names) => a.form.apps.entries = names,
                     Err(message) => a.error = message,
                 }
             }))
@@ -114,11 +156,8 @@ impl App {
         let lang = self.lang();
         let apps = &self.form.apps;
         let searching = apps.search.trim().to_lowercase();
-        let filtered: Vec<_> = apps
-            .names
-            .iter()
-            .filter(|n| n.to_lowercase().contains(&searching))
-            .collect();
+        let filtered: Vec<_> = apps.matches(&searching).collect();
+        let completion = apps.completion(&searching);
         let selected = values(&r.values);
         let busy = apps.request.is_some();
         let toggle = |name: &str, on: bool| {
@@ -130,13 +169,21 @@ impl App {
                 }
             })
         };
-        let add_custom = click(ctx, App::add_named_apps);
+        let add_custom = click(ctx, |a| a.add_named_apps(false));
         let on_enter = ctx.link().batch_callback(|event: KeyboardEvent| {
+            if event.key() == "Tab" && !event.shift_key() && !event.is_composing() {
+                return Some(edit(|a| {
+                    let apps = &mut a.form.apps;
+                    if let Some(app) = apps.completion(&apps.search) {
+                        apps.search = app.name.clone();
+                    }
+                }));
+            }
             if event.key() != "Enter" || event.is_composing() {
                 return None;
             }
             event.prevent_default();
-            Some(edit(App::add_named_apps))
+            Some(edit(|a| a.add_named_apps(true)))
         });
         html! {<div class="app-picker">
             <div class="app-search">
@@ -151,7 +198,7 @@ impl App {
             if !selected.is_empty(){
                 <div class="app-chips">
                     {for selected.iter().map(|name|html!{
-                        <button class="filter-chip" type="button" aria-label={lang.remove_named(name)} onclick={toggle(name,false)}><span>{*name}</span>{icon("x")}</button>
+                        <button class="filter-chip" type="button" aria-label={lang.remove_named(name)} onclick={toggle(name,false)}>{app_icon(apps.find(name))}<span>{*name}</span>{icon("x")}</button>
                     })}
                 </div>
             }
@@ -160,16 +207,19 @@ impl App {
                 <button class="text-btn" type="button" onclick={ctx.link().callback(|_|Msg::LoadApps(false))} disabled={busy}>{loading(busy,"refresh-cw")}{lang.update()}</button>
             </div>
             <div class="app-choices">
-                {for filtered.iter().map(|name|{
+                {for filtered.iter().map(|app|{
+                    let name=&app.name;
                     let selected=selected.iter().any(|s|s.eq_ignore_ascii_case(name));
+                    let suggested=completion.is_some_and(|a|a.name==*name);
                     html!{
-                        <button class={classes!("app-choice",selected.then_some("added"))} type="button"
+                        <button key={name.clone()} class={classes!("app-choice",selected.then_some("added"),suggested.then_some("suggestion"))} type="button" title={app.label.clone()} aria-label={name.clone()}
                             aria-pressed={selected.to_string()} onclick={toggle(name,!selected)}>
-                            {icon("panels-top-left")}<span>{name.as_str()}</span>{icon(if selected{"check"}else{"plus"})}
+                            {app_icon(Some(app))}<span>{name.as_str()}</span>
+                            if suggested && !selected { <kbd>{"Enter"}</kbd> }else{{icon(if selected{"check"}else{"plus"})}}
                         </button>
                     }
                 })}
-                if !searching.is_empty() && !apps.names.iter().any(|s|s.eq_ignore_ascii_case(&searching)){
+                if !searching.is_empty() && apps.find(&searching).is_none(){
                     <button class="app-choice manual-choice" type="button" onclick={add_custom}>
                         {icon("plus")}<span>{lang.add_named(apps.search.trim())}</span>
                     </button>
