@@ -1,6 +1,7 @@
 use super::*;
 use windows::{
     Win32::{
+        Storage::EnhancedStorage::PKEY_AppUserModel_RelaunchIconResource,
         System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize, STGM_READ},
         UI::{
             Shell::ExtractIconExW,
@@ -39,7 +40,7 @@ fn source(choice: AppIcon) -> PathBuf {
 }
 
 #[test]
-fn taskbar_resources_roundtrip_on_one_hidden_window() {
+fn taskbar_follows_the_live_icon_on_one_hidden_window() {
     let _com = Apartment::new();
     // Test only a hidden window owned by this test thread. No live client,
     // shell shortcuts, user profile or network are needed.
@@ -75,9 +76,25 @@ fn taskbar_resources_roundtrip_on_one_hidden_window() {
                 count == 1 || count == 2,
                 "{choice:?} returned {count} icons"
             );
-            DestroyIcon(large).unwrap();
-            DestroyIcon(small).unwrap();
-            set_window_icon(hwnd, ID, &icon).unwrap();
+            // Tauri updates the small handle. The large one should follow
+            // on this HWND without any fixed shell resource taking priority.
+            let set = |slot: u32, icon: HICON| {
+                SendMessageW(
+                    hwnd,
+                    WM_SETICON,
+                    Some(WPARAM(slot as usize)),
+                    Some(LPARAM(icon.0 as isize)),
+                );
+            };
+            set(ICON_SMALL, small);
+            set(ICON_BIG, large);
+            set_window_icon(hwnd, ID).unwrap();
+            for slot in [ICON_SMALL, ICON_BIG] {
+                assert_eq!(
+                    SendMessageW(hwnd, WM_GETICON, Some(WPARAM(slot as usize)), None).0,
+                    small.0 as isize
+                );
+            }
             assert_eq!(
                 store.GetValue(&PKEY_AppUserModel_ID).unwrap().to_string(),
                 ID
@@ -85,8 +102,11 @@ fn taskbar_resources_roundtrip_on_one_hidden_window() {
             let actual = store
                 .GetValue(&PKEY_AppUserModel_RelaunchIconResource)
                 .unwrap();
-            assert_eq!(actual.Anonymous.Anonymous.vt, VT_LPWSTR);
-            assert_eq!(actual.to_string(), format!("{},0", icon.display()));
+            assert!(actual.to_string().is_empty());
+            set(ICON_BIG, HICON::default());
+            set(ICON_SMALL, HICON::default());
+            DestroyIcon(large).unwrap();
+            DestroyIcon(small).unwrap();
         }
         clear(hwnd);
         for key in [PKEY_AppUserModel_ID, PKEY_AppUserModel_RelaunchIconResource] {
@@ -121,6 +141,10 @@ fn upgrade_old_shortcut_and_preserve_unrelated_or_customized_links() {
     let ruby = icon_file(&exe, AppIcon::Ruby);
     assert!(!sync_link(&path, &exe, "other.app", &ruby).unwrap());
     assert!(!sync_link(&path, &temp.path().join("Other.exe"), ID, &ruby).unwrap());
+    // The pinned shortcut may still reference the old file for this color.
+    let old_ruby = exe.with_file_name("app-icons").join("ruby.ico");
+    assert!(sync_link(&path, &exe, ID, &old_ruby).unwrap());
+    assert_ne!(ruby, old_ruby);
     for choice in CHOICES {
         let icon = icon_file(&exe, choice);
         assert!(sync_link(&path, &exe, ID, &icon).unwrap(), "{choice:?}");

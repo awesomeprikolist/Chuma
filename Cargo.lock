@@ -716,7 +716,7 @@ dependencies = [
 
 [[package]]
 name = "chuma"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.22.1",
  "chuma-engine",
@@ -737,7 +737,7 @@ dependencies = [
 
 [[package]]
 name = "chuma-engine"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "argon2",
  "base64 0.22.1",
@@ -767,7 +767,7 @@ dependencies = [
 
 [[package]]
 name = "chuma-model"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde",
  "serde_json",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "chuma-ui"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.22.1",
  "chuma-model",
@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "chumactl"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "chuma-engine",
  "chuma-model",

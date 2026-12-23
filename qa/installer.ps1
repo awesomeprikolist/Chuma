@@ -20,7 +20,7 @@ try {
     }
     $icons = foreach($name in @('ruby','burgundy','garnet','ivory','onyx','sapphire','malachite','plum')){
         $source = if($name -eq 'onyx'){'crates/desktop/icons/icon.ico'}else{"crates/desktop/icons/variants/$name.ico"}
-        $hash=(Get-FileHash -LiteralPath (Join-Path $dest "app-icons/$name.ico")).Hash
+        $hash=(Get-FileHash -LiteralPath (Join-Path $dest "app-icons/connect/$name.ico")).Hash
         if($hash -ne (Get-FileHash -LiteralPath $source).Hash){throw "Wrong taskbar icon for $name"}
         $hash
     }

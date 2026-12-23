@@ -8,7 +8,7 @@ const settings = async () => (await ipc({Poll:{revision:0}})).State.snapshot.set
 const previews = page.locator('.app-icon-option');
 const current = page.locator('.app-icon-option[aria-pressed=true]');
 const variants = ['Ruby','Burgundy','Garnet','Ivory','Onyx','Sapphire','Malachite','Plum'];
-function checkWindowsAsset(name) {
+async function checkWindowsAsset(name) {
   const file = name.toLowerCase();
   const ico = readFileSync('crates/desktop/icons/'+(name==='Onyx'?'icon':'variants/'+file)+'.ico');
   const sizes = [16,24,32,48,64,128,256];
@@ -23,6 +23,27 @@ function checkWindowsAsset(name) {
     assert.equal(frame.readUInt32BE(0), 0x89504e47);
     assert.equal(frame.readUInt32BE(16), size);
     assert.equal(frame.readUInt32BE(20), size);
+    if (size <= 64) {
+      // Below the swash, every compact frame must contain the signature.
+      const ink = await page.evaluate(async data => {
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)],{type:'image/png'}));
+        const n = bitmap.width;
+        const ctx = new OffscreenCanvas(n,n).getContext('2d');
+        ctx.drawImage(bitmap,0,0);
+        bitmap.close();
+        const rgba = ctx.getImageData(0,0,n,n).data;
+        const background = rgba[4*(n*Math.floor(n/5)+n/2)];
+        let pixels = 0;
+        for (let y=Math.ceil(n*0.66);y<n*0.76;y++) {
+          for (let x=Math.ceil(n/8);x<n*0.875;x++) {
+            if (Math.abs(rgba[4*(n*y+x)]-background)>24) pixels++;
+          }
+        }
+        return pixels;
+      }, Array.from(frame));
+      assert(ink >= size/3, name+' is missing connect at '+size+'px');
+    }
+    if (size === 64) assert.deepEqual(frame, readFileSync('crates/ui/static/img/app-icons/'+file+'-small.png'));
     if (size === 256) assert.deepEqual(frame, readFileSync('crates/ui/static/img/app-icons/'+file+'.png'));
   }
 }
@@ -46,7 +67,7 @@ try {
   await flag.click();
   const before = await settings();
   for (const [i,name] of variants.entries()) {
-    checkWindowsAsset(name);
+    await checkWindowsAsset(name);
     const option = previews.nth(i);
     if (i===0) await option.press('Space');
     else await option.click();

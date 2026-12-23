@@ -1,6 +1,6 @@
-//! Windows can use a different icon for the taskbar group than for its
-//! thumbnails (WM_SETICON). Give Explorer an explicit, stable resource for
-//! each choice and keep the installer-created shortcuts in sync.
+//! Let Windows track the live WM_SETICON handles. A window-level
+//! RelaunchIconResource makes Explorer keep the first image instead.
+//! Shortcuts still need a file when the app is closed.
 use chuma_model::AppIcon;
 use std::{
     ffi::OsString,
@@ -9,8 +9,8 @@ use std::{
 };
 use windows::{
     Win32::{
-        Foundation::HWND,
-        Storage::EnhancedStorage::{PKEY_AppUserModel_ID, PKEY_AppUserModel_RelaunchIconResource},
+        Foundation::{HWND, LPARAM, WPARAM},
+        Storage::EnhancedStorage::PKEY_AppUserModel_ID,
         System::{
             Com::{
                 CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree, IPersistFile,
@@ -25,6 +25,7 @@ use windows::{
             SHCNE_UPDATEITEM, SHCNF_FLUSHNOWAIT, SHCNF_PATHW, SHChangeNotify, SHGetKnownFolderPath,
             SHStrDupW, SLGP_RAWPATH, SetCurrentProcessExplicitAppUserModelID, ShellLink,
         },
+        UI::WindowsAndMessaging::{ICON_BIG, ICON_SMALL, SendMessageW, WM_GETICON, WM_SETICON},
     },
     core::{GUID, HSTRING, Interface, PCWSTR, Result},
 };
@@ -43,9 +44,12 @@ const CHOICES: [AppIcon; 8] = [
     AppIcon::Plum,
 ];
 
+// Use a new resource path for the compact Connect artwork. An upgrade
+// must not reuse Explorer’s cached pre-Connect frames for the same color.
 fn icon_file(exe: &Path, choice: AppIcon) -> PathBuf {
     let name = Path::new(choice.asset()).file_name().expect("bundled icon");
     exe.with_file_name("app-icons")
+        .join("connect")
         .join(name)
         .with_extension("ico")
 }
@@ -69,17 +73,21 @@ fn property(text: HSTRING) -> Result<PROPVARIANT> {
     Ok(value)
 }
 
-fn set_window_icon(hwnd: HWND, id: &str, icon: &Path) -> Result<()> {
-    let mut resource = icon.as_os_str().to_owned();
-    resource.push(",0");
-    let icon_value = property(HSTRING::from(resource.as_os_str()))?;
+fn set_window_icon(hwnd: HWND, id: &str) -> Result<()> {
     let app_id = property(HSTRING::from(id))?;
-    // SAFETY: called on the UI thread for our own live top-level window.
-    // SetValue takes effect immediately on a window. Set the ID last so the
-    // shell sees the complete icon information when it groups the window.
+    // SAFETY: Tauri has just set ICON_SMALL on this live HWND on the UI
+    // thread. Borrow its HICON for Alt+Tab and taskbar thumbnails as well.
     unsafe {
+        let icon = SendMessageW(hwnd, WM_GETICON, Some(WPARAM(ICON_SMALL as usize)), None);
+        if icon.0 != 0 {
+            SendMessageW(
+                hwnd,
+                WM_SETICON,
+                Some(WPARAM(ICON_BIG as usize)),
+                Some(LPARAM(icon.0)),
+            );
+        }
         let store: IPropertyStore = SHGetPropertyStoreForWindow(hwnd)?;
-        store.SetValue(&PKEY_AppUserModel_RelaunchIconResource, &icon_value)?;
         store.SetValue(&PKEY_AppUserModel_ID, &app_id)
     }
 }
@@ -91,7 +99,6 @@ pub fn clear(hwnd: HWND) {
     unsafe {
         if let Ok(store) = SHGetPropertyStoreForWindow::<IPropertyStore>(hwnd) {
             let _ = store.SetValue(&PKEY_AppUserModel_ID, &empty);
-            let _ = store.SetValue(&PKEY_AppUserModel_RelaunchIconResource, &empty);
         }
     }
 }
@@ -122,6 +129,16 @@ fn notify(path: &Path) {
 pub(super) fn read_path(buffer: &[u16]) -> PathBuf {
     let end = buffer.iter().position(|&n| n == 0).unwrap_or(buffer.len());
     OsString::from_wide(&buffer[..end]).into()
+}
+
+fn bundled_icon(path: &Path, exe: &Path) -> bool {
+    CHOICES.iter().any(|&item| {
+        let icon = icon_file(exe, item);
+        let previous = exe
+            .with_file_name("app-icons")
+            .join(icon.file_name().unwrap());
+        same_path(path, &icon) || same_path(path, &previous)
+    })
 }
 
 fn same_path(left: &Path, right: &Path) -> bool {
@@ -156,12 +173,7 @@ fn sync_link(path: &Path, exe: &Path, id: &str, icon: &Path) -> Result<bool> {
         if index != 0 || same_path(&old, icon) {
             return Ok(false);
         }
-        if !old.as_os_str().is_empty()
-            && !same_path(&old, exe)
-            && !CHOICES
-                .iter()
-                .any(|&item| same_path(&old, &icon_file(exe, item)))
-        {
+        if !old.as_os_str().is_empty() && !same_path(&old, exe) && !bundled_icon(&old, exe) {
             return Ok(false);
         }
         link.SetIconLocation(&HSTRING::from(icon), 0)?;
@@ -176,18 +188,13 @@ pub fn apply(
     id: &str,
     choice: AppIcon,
 ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    set_window_icon(hwnd, id)?;
     let exe = std::env::current_exe()?;
     let icon = icon_file(&exe, choice);
     // A standalone cargo run has no installer resources or shortcuts.
     #[cfg(debug_assertions)]
     if !icon.is_file() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("icons");
-        let src = if choice == AppIcon::Onyx {
-            root.join("icon.ico")
-        } else {
-            root.join("variants").join(icon.file_name().unwrap())
-        };
-        return Ok(set_window_icon(hwnd, id, &src)?);
+        return Ok(());
     }
     icon.metadata()?;
     for (dir, relative) in [
@@ -204,7 +211,6 @@ pub fn apply(
             let _ = sync_link(&dir.join(relative), &exe, id, &icon);
         }
     }
-    set_window_icon(hwnd, id, &icon)?;
     notify(&icon);
     Ok(())
 }

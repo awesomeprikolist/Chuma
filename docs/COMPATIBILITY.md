@@ -1,4 +1,4 @@
-# Совместимость Chuma Connect 0.1.9
+# Совместимость Chuma Connect 0.1.10
 
 Chuma Connect — самостоятельный Windows-клиент. За ориентир взят [Throne 1.4.7](https://github.com/throneproj/Throne/releases/tag/1.4.7). Для сравнения использовались [параметры приложения](https://github.com/throneproj/Throne/blob/1.4.7/include/database/SettingsValues.h) и [генератор маршрутов](https://github.com/throneproj/Throne/blob/1.4.7/src/configs/generate_route.cpp). Совместимость относится к перечисленным сценариям и форматам. Копировать базу Throne прямо в папку Chuma Connect нельзя.
 

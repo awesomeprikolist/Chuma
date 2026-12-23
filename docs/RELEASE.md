@@ -1,11 +1,11 @@
-## Chuma Connect 0.1.9 для Windows x64
+## Chuma Connect 0.1.10 для Windows x64
 
-- Chuma теперь называется **Chuma Connect**. Новое имя видно в окне приложения, трее, меню «Пуск» и установщике.
-- Под рукописным логотипом появилась подпись **connect**. Сохранились все восемь расцветок и выбранный цвет. В маленьких значках осталась только основная надпись.
-- Обновление сохраняет профили, подписки и настройки. Предыдущую версию удалять не нужно.
+- Выберите цвет в разделе **Настройки → Основные → Значок приложения**. Значок окна, трея и незакреплённой кнопки на панели задач меняется без перезапуска.
+- Во всех восьми расцветках подпись **connect** теперь есть и на маленьких значках.
+- Windows может сохранять старый цвет на закреплённой кнопке. Для мгновенной смены цвета щёлкните её правой кнопкой мыши и выберите **Открепить от панели задач**. Приложение само не меняет закрепление.
 
-## Chuma Connect 0.1.9 for Windows x64
+## Chuma Connect 0.1.10 for Windows x64
 
-- Chuma is now **Chuma Connect**. The app window, system tray, Start menu and installer use the new name.
-- The handwritten logo now includes **connect** in all eight colors. Your selected color stays the same. Small icons keep the original lettering for legibility.
-- Update in place to keep your profiles, subscriptions and settings. For a manual installation, download **Chuma-Connect-Setup.exe**.
+- Pick a color in **Settings → General → App icon**. The window, tray and unpinned taskbar button update without restarting Chuma Connect.
+- Small icons now include the **connect** lettering in all eight colors.
+- Windows may keep the previous color on a pinned button. For live changes, right-click it and choose **Unpin from taskbar**. Chuma Connect leaves pinning up to you.

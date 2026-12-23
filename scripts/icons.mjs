@@ -22,9 +22,14 @@ writeFileSync('crates/ui/static/img/wordmark.svg',
 // Generate the thumbnail, tray image and all Windows DPI sizes from the same
 // drawing. Onyx doubles as the default application and installer resource.
 function writeVariant(name, source) {
-  // Below 48 px the signature would be less than three pixels tall.
-  const compact = source.replace(/<path id="connect"[\s\S]*?\/>/, '').replace('translate(0 -25)', 'translate(0 0)');
-  const parts = sizes.map(width => render(width < 48 ? compact : source, width));
+  // Enlarge the signature for the taskbar and tray. Use the same paths at
+  // every size, including the 16–32 px frames Explorer uses for shortcuts.
+  const compact = source
+    .replace('translate(0 -25)', 'translate(0 -46)')
+    .replace('translate(261 419)', 'translate(72 444) scale(1.62 1.83)')
+    .replace('stroke-width="7.5"', 'stroke-width="10"');
+  const parts = sizes.map(width => render(width <= 64 ? compact : source, width));
+  writeFileSync(previews+'/'+name+'-small.png', parts[sizes.indexOf(64)]);
   const head = Buffer.alloc(6 + sizes.length*16);
   head.writeUInt16LE(1,2);
   head.writeUInt16LE(sizes.length,4);

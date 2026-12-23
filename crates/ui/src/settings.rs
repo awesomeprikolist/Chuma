@@ -165,7 +165,11 @@ impl App {
         ];
         html! {<>
             <h3 id="app-icon-title">{title}</h3>
-            <div class="app-icons" role="group" aria-labelledby="app-icon-title">
+            <p class="save-hint" id="app-icon-hint">{lang.text(
+                "Если цвет на панели задач не меняется, открепите Chuma Connect.",
+                "If the color stays the same on the taskbar, unpin Chuma Connect.",
+            )}</p>
+            <div class="app-icons" role="group" aria-labelledby="app-icon-title" aria-describedby="app-icon-hint">
                 {for options.into_iter().map(|(variant, ru, en)| {
                     let name = lang.text(ru, en);
                     let selected = self.data.settings.app_icon == variant;

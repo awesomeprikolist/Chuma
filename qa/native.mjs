@@ -95,6 +95,15 @@ try{
     });
   });
   await nav('Settings');
+  // Exercise native icon changes on the same live WebView, including a return to a previous color.
+  const options=page.locator('.app-icon-option');
+  for (const [index,name] of [[3,'Ivory'],[0,'Ruby'],[5,'Sapphire'],[3,'Ivory'],[4,'Onyx']]) {
+    await options.nth(index).click();
+    await page.waitForFunction(async choice=>{
+      const state=JSON.parse(await window.chumaInvoke(JSON.stringify({Poll:{revision:0}})));
+      return state.State.snapshot.settings.app_icon===choice && document.querySelector('#app-icon').getAttribute('href')==='img/app-icons/'+choice.toLowerCase()+'.png';
+    },name);
+  }
   await btn('Connection',page.locator('.page-tabs')).click();
   await page.waitForFunction(()=>window.observedMotion.has('nav-highlight') && window.observedMotion.has('tab-highlight'));
   console.log('WebView2 played both navigation and settings transitions.');

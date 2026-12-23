@@ -51,7 +51,7 @@ Switching the default applies immediately to new connections in a saved profile.
 
 ## App icon
 
-Choose one of eight Chuma Connect logo colors in **Settings → General → App icon**. Chuma Connect applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, light lettering on a black background. Chuma Connect preserves custom icons you set in a shortcut’s properties.
+Choose one of eight Chuma Connect logo colors in **Settings → General → App icon**. The window, tray and unpinned taskbar button update immediately. If Windows keeps the previous color on a pinned button, right-click it and choose **Unpin from taskbar**. The app remembers your choice across restarts and theme changes. The executable and installer use Onyx, light lettering on a black background. Chuma Connect preserves custom icons you set in a shortcut’s properties.
 
 Switches and menus on all Settings tabs take effect immediately. Press Enter or leave the field to apply the port, MTU, DNS server or test URL. If a value is invalid, Chuma Connect explains the problem and restores the previous value.
 

@@ -56,7 +56,8 @@
 .policy { font-size:13px; min-width:92px; }
 .appearance{padding-bottom:26px;border-bottom:1px solid var(--line2)}
 .appearance .section-title{flex-wrap:wrap;margin:0 0 19px;gap:12px}
-.appearance h3{margin:22px 0 15px}
+.appearance h3{margin:22px 0 4px}
+#app-icon-hint{margin-bottom:15px}
 .save-hint{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12.5px;line-height:1.45}
 #auto-save{margin-top:4px}
 #auto-save .icon{color:var(--tint);width:15px;height:15px}
