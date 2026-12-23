@@ -32,8 +32,9 @@ impl Default for Book {
 }
 impl Book {
     pub fn from_bytes(raw: &[u8]) -> Result<Self> {
-        let mut book: Self = serde_json::from_slice(raw)
-            .map_err(|_| "Не удалось прочитать профили Chuma. Файл оставлен без изменений.")?;
+        let mut book: Self = serde_json::from_slice(raw).map_err(
+            |_| "Не удалось прочитать профили Chuma Connect. Файл оставлен без изменений.",
+        )?;
         if book.version != 1 {
             return Err("Версия хранилища не поддерживается.".into());
         }

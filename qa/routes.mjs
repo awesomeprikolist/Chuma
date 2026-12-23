@@ -15,7 +15,8 @@ try{
   await page.waitForSelector('.welcome');
   assert.equal(await page.locator('.dock .nav').count(),5);
   assert.deepEqual(await page.locator('.frontispiece .import-row').allTextContents(),['Из буфера обмена','Из файла']);
-  assert.equal(await page.locator('.frontispiece h1').innerText(),'Chuma');
+  assert.equal(await page.title(),'Chuma Connect');
+  assert.equal(await page.locator('.frontispiece h1').innerText(),'Chuma Connect');
   const url=page.locator('#quick-url');
   assert.equal(await url.getAttribute('type'),'text');
   assert.equal(await page.locator('.mode-select').count(),0);

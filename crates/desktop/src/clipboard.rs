@@ -18,7 +18,7 @@ pub async fn read_clipboard(window: tauri::WebviewWindow) -> Result<Option<Strin
     #[cfg(not(windows))]
     let active = window.is_focused().unwrap_or(false);
     if window.label() != "main" || !active {
-        return Err("Для вставки вернитесь в окно Chuma.".into());
+        return Err("Для вставки вернитесь в окно Chuma Connect.".into());
     }
     #[cfg(windows)]
     {

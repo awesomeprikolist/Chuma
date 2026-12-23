@@ -52,10 +52,10 @@ pub async fn call(request: Request) -> Result<Reply, String> {
     let json = serde_json::to_string(&request).map_err(|_| "Ошибка операции.")?;
     let result = exchange(&json).await.map_err(|e| {
         e.as_string()
-            .unwrap_or_else(|| "Нет связи с приложением Chuma.".into())
+            .unwrap_or_else(|| "Нет связи с приложением Chuma Connect.".into())
     })?;
     serde_json::from_str(&result.as_string().ok_or("Нет ответа от приложения.")?)
-        .map_err(|_| "Ошибка чтения данных Chuma.".into())
+        .map_err(|_| "Ошибка чтения данных Chuma Connect.".into())
 }
 pub async fn applications(browse: bool) -> Result<Vec<RouteApp>, String> {
     let response = route_apps(browse).await.map_err(|error| {

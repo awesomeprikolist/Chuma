@@ -86,7 +86,8 @@ impl Cores {
         };
         let sing = binary(&files.folder, SING);
         if !sing.is_file() {
-            files.error = Some("Ядро не найдено. Проверьте папку runtime рядом с Chuma.".into());
+            files.error =
+                Some("Ядро не найдено. Проверьте папку runtime рядом с Chuma Connect.".into());
             return files;
         }
         #[cfg(all(windows, target_arch = "x86_64"))]
@@ -450,8 +451,8 @@ pub(crate) fn check_tun(
         )
     } else {
         language.text(
-            "Для запуска откройте Chuma от имени администратора.",
-            "Run Chuma as administrator to start TUN.",
+            "Для запуска откройте Chuma Connect от имени администратора.",
+            "Run Chuma Connect as administrator to start TUN.",
         )
     };
     Ok(match language {
@@ -513,7 +514,8 @@ impl Session {
     ) -> Result<Self> {
         if s.mode == Mode::Tun && !platform::elevated() {
             return Err(
-                "Для TUN закройте Chuma и запустите программу от имени администратора.".into(),
+                "Для TUN закройте Chuma Connect и запустите программу от имени администратора."
+                    .into(),
             );
         }
         let local = reserve(s.port)?;

@@ -95,7 +95,7 @@ try{
   });
   await nav('Настройки');
   await button('Проверить обновления').click();
-  await dialog.getByText('Доступна Chuma 1.2.3').waitFor();
+  await dialog.getByText('Доступна Chuma Connect 1.2.3').waitFor();
   await dialog.getByText(/После проверки подписи/).waitFor();
   await button('Позже',dialog).click();
   assert.deepEqual(await page.evaluate(()=>window.__requestedInstalls),[]);

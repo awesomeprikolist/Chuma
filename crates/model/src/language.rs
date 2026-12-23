@@ -33,8 +33,8 @@ impl Language {
     pub fn mode_hint(self, mode: Mode) -> &'static str {
         match mode {
             Mode::Local => self.text(
-                "Только приложения, в которых указан адрес прокси Chuma.",
-                "Only apps configured to use Chuma’s proxy address."
+                "Только приложения, в которых указан адрес прокси Chuma Connect.",
+                "Only apps configured to use the Chuma Connect proxy address."
             ),
             Mode::System => self.text(
                 "Приложения, которые используют настройки прокси Windows.",

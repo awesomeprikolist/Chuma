@@ -191,6 +191,10 @@ pub fn apply(
     }
     icon.metadata()?;
     for (dir, relative) in [
+        (&FOLDERID_Programs, "Chuma Connect.lnk"),
+        (&FOLDERID_Desktop, "Chuma Connect.lnk"),
+        (&FOLDERID_UserPinned, r"TaskBar\Chuma Connect.lnk"),
+        // Existing pins and portable shortcuts may still use the original name.
         (&FOLDERID_Programs, "Chuma.lnk"),
         (&FOLDERID_Desktop, "Chuma.lnk"),
         (&FOLDERID_UserPinned, r"TaskBar\Chuma.lnk"),

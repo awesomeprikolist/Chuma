@@ -1,29 +1,29 @@
-# Chuma
+# Chuma Connect
 
 English · [Русский](README.md)
 
-**[Download for Windows x64](https://github.com/awesomeprikolist/Chuma/releases/latest/download/Chuma-Setup-x64.exe)** · [Releases](https://github.com/awesomeprikolist/Chuma/releases) · [Build guide in Russian](docs/DEVELOPMENT.md)
+**[Download for Windows x64](https://github.com/awesomeprikolist/Chuma/releases/latest/download/Chuma-Connect-Setup.exe)** · [Releases](https://github.com/awesomeprikolist/Chuma/releases) · [Build guide in Russian](docs/DEVELOPMENT.md)
 
-Chuma is a Rust desktop client for sing-box and Xray. Bring your own subscription or server configuration, choose which apps and sites use the proxy, and check latency and traffic.
+Chuma Connect is a Rust desktop client for sing-box and Xray. Bring your own subscription or server configuration, choose which apps and sites use the proxy, and check latency and traffic.
 
 ![Connection screen with sample servers](docs/screens/home-en.png)
 
 ## Choose a language
 
-Click **EN** on the welcome screen or select **Настройки → Язык → English**. To switch back, choose **Settings → Language → Русский**. Chuma saves your choice immediately and updates the interface and tray menu without interrupting the connection. Server names, subscription names and custom rules stay as you entered them.
+Click **EN** on the welcome screen or select **Настройки → Язык → English**. To switch back, choose **Settings → Language → Русский**. Chuma Connect saves your choice immediately and updates the interface and tray menu without interrupting the connection. Server names, subscription names and custom rules stay as you entered them.
 
-Existing profiles from 0.1.3 keep Russian. A new profile uses the language selected in the installer. If that preference is unavailable, Chuma uses English on English-language Windows and Russian otherwise.
+Existing profiles from 0.1.3 keep Russian. A new profile uses the language selected in the installer. If that preference is unavailable, Chuma Connect uses English on English-language Windows and Russian otherwise.
 
 ## Connect
 
-1. Close any running copy of Chuma, including the tray app. Run `Chuma-Setup-x64.exe` and open Chuma from the Start menu. The installer includes both network cores. The Microsoft bootstrapper needs internet access if WebView2 is missing.
-2. Copy your HTTPS subscription link or `vless://` URI and click **From clipboard**. Chuma adds recognized servers immediately or shows a preview if any entries need your attention. You can also paste into **Subscription or server link** and click **Add**, or choose **From file**. The input shows the entire link, including any access token. Keep it out of screenshots.
+1. Close any running copy of Chuma Connect, including the tray app. Run `Chuma-Connect-Setup.exe` and open Chuma Connect from the Start menu. The installer includes both network cores. The Microsoft bootstrapper needs internet access if WebView2 is missing.
+2. Copy your HTTPS subscription link or `vless://` URI and click **From clipboard**. Chuma Connect adds recognized servers immediately or shows a preview if any entries need your attention. You can also paste into **Subscription or server link** and click **Add**, or choose **From file**. The input shows the entire link, including any access token. Keep it out of screenshots.
 3. Choose a server and connection mode, then click **Connect**. Disconnect before switching modes.
 
 | Mode | When to use it |
 | --- | --- |
-| System proxy | The default for apps that follow the Windows proxy settings. Chuma restores the previous settings on disconnect if it still controls them. |
-| VPN · TUN | For apps that ignore the Windows proxy. Exit Chuma completely and run it as administrator to use a virtual adapter. |
+| System proxy | The default for apps that follow the Windows proxy settings. Chuma Connect restores the previous settings on disconnect if it still controls them. |
+| VPN · TUN | For apps that ignore the Windows proxy. Exit Chuma Connect completely and run it as administrator to use a virtual adapter. |
 
 **Settings → Connection → Check TUN** checks privileges, port availability and the core configuration without creating an adapter. **Connected** means a test request through the selected server succeeded. Individual apps may take different routes.
 
@@ -51,19 +51,19 @@ Switching the default applies immediately to new connections in a saved profile.
 
 ## App icon
 
-Choose one of eight Chuma logo colors in **Settings → General → App icon**. Chuma applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, light lettering on a black background. Chuma preserves custom icons you set in a shortcut’s properties.
+Choose one of eight Chuma Connect logo colors in **Settings → General → App icon**. Chuma Connect applies your selection to the window, tray and Windows taskbar and remembers it across restarts and theme changes. The executable and installer use Onyx, light lettering on a black background. Chuma Connect preserves custom icons you set in a shortcut’s properties.
 
-Switches and menus on all Settings tabs take effect immediately. Press Enter or leave the field to apply the port, MTU, DNS server or test URL. If a value is invalid, Chuma explains the problem and restores the previous value.
+Switches and menus on all Settings tabs take effect immediately. Press Enter or leave the field to apply the port, MTU, DNS server or test URL. If a value is invalid, Chuma Connect explains the problem and restores the previous value.
 
-Chuma enables animations by default regardless of your Windows settings. To disable them, go to **Settings → General** and turn off **Smooth transitions** below the app icons. Chuma saves your choice immediately. Keyboard shortcuts still take effect instantly.
+Chuma Connect enables animations by default regardless of your Windows settings. To disable them, go to **Settings → General** and turn off **Smooth transitions** below the app icons. Chuma Connect saves your choice immediately. Keyboard shortcuts still take effect instantly.
 
 ## Get updates
 
-Select **Check for updates** at the bottom of **Settings → General**. If a new version is available, Chuma opens a dialog right away. The button stays in the same place. If you have unsaved changes, the dialog explains what to finish before installing.
+Select **Check for updates** at the bottom of **Settings → General**. If a new version is available, Chuma Connect opens a dialog right away. The button stays in the same place. If you have unsaved changes, the dialog explains what to finish before installing.
 
-Chuma also checks GitHub at startup and every 30 minutes. Background prompts wait until you finish editing or importing.
+Chuma Connect also checks GitHub at startup and every 30 minutes. Background prompts wait until you finish editing or importing.
 
-- **Update now** downloads the installer, verifies its signature and version, and restarts Chuma after installation. Profiles and preferences are preserved.
+- **Update now** downloads the installer, verifies its signature and version, and restarts Chuma Connect after installation. Profiles and preferences are preserved.
 - **Disconnect and update** keeps the connection active until verification succeeds.
 - **Later** hides the offer for this version until the next launch. To reopen it, choose **Update** in the same row at the bottom of **Settings → General**.
 

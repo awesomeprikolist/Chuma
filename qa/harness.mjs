@@ -2,7 +2,7 @@ import { chromium } from 'playwright-core';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { readFileSync, mkdirSync, existsSync } from 'node:fs';
-import { resolve, extname, sep } from 'node:path';
+import { basename, resolve, extname, sep } from 'node:path';
 import assert from 'node:assert/strict';
 
 export const dir = resolve('qa/artifacts');
@@ -36,7 +36,13 @@ export async function setup() {
     app.stdin.write(payload+'\n');
   });
   const executablePath=process.env.CHUMA_BROWSER||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
-  const browser=await chromium.launch({executablePath,headless:true,args:['--disable-background-networking','--no-default-browser-check','--disable-sync','--disable-lcd-text']});
+  const args=['--disable-background-networking','--no-default-browser-check','--disable-sync','--disable-lcd-text'];
+  // Headless Edge can leave a shell TabProxyWindow per test after browser.close().
+  // OBS lists these as [explorer.exe]: Chuma Connect. Keep test tabs out of the shell.
+  if(process.platform==='win32' && basename(executablePath).toLowerCase()==='msedge.exe'){
+    args.push('--disable-features=msWindowTabManagerPublic');
+  }
+  const browser=await chromium.launch({executablePath,headless:true,args});
   const page=await browser.newPage({viewport:{width:1180,height:780},locale:'ru-RU',reducedMotion:'reduce'});
   page.setDefaultTimeout(7500);
   page.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});

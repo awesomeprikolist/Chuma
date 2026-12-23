@@ -94,7 +94,7 @@ impl Vault {
             }
             dir.recursive(true)
                 .create(folder)
-                .map_err(|_| "Не удалось создать каталог Chuma.")?;
+                .map_err(|_| "Не удалось создать каталог Chuma Connect.")?;
         }
         let lock = OpenOptions::new()
             .create(true)
@@ -102,8 +102,8 @@ impl Vault {
             .read(true)
             .write(true)
             .open(folder.join("instance.lock"))
-            .map_err(|_| "Нет доступа к каталогу Chuma.")?;
-        lock.try_lock().map_err(|_|"Chuma уже использует эти данные. Закройте второй экземпляр приложения или chumactl.")?;
+            .map_err(|_| "Нет доступа к каталогу Chuma Connect.")?;
+        lock.try_lock().map_err(|_|"Chuma Connect уже использует эти данные. Закройте второй экземпляр приложения или chumactl.")?;
         Ok(Self {
             folder: folder.into(),
             _lock: lock,
@@ -193,7 +193,7 @@ pub fn backup(bytes: &[u8], password: &str) -> Result<Vec<u8>> {
 }
 pub fn restore(bytes: &[u8], password: &str) -> Result<Zeroizing<Vec<u8>>> {
     if bytes.len() < HEADER + 16 || bytes.len() > MAX_BACKUP || !bytes.starts_with(MAGIC) {
-        return Err("Это не резервная копия Chuma версии 1.".into());
+        return Err("Это не резервная копия Chuma Connect версии 1.".into());
     }
     let nonce = XNonce::from_slice(&bytes[24..HEADER]);
     secret(password, &bytes[8..24])?

@@ -233,7 +233,7 @@ fn check_profile(p: &Profile, s: &Settings) -> Result<()> {
         && (host.eq_ignore_ascii_case("localhost")
             || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()))
     {
-        return Err("Внешний сервер не может указывать на локальный порт Chuma.".into());
+        return Err("Внешний сервер не может указывать на локальный порт Chuma Connect.".into());
     }
     Ok(())
 }

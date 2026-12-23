@@ -69,7 +69,7 @@ async fn exchange(
         if app.state::<releases::Releases>().installing()
             && !matches!(request, Request::Poll { .. } | Request::Disconnect)
         {
-            return Err("Дождитесь завершения обновления Chuma.".into());
+            return Err("Дождитесь завершения обновления Chuma Connect.".into());
         }
         let mut rollback = None;
         if let Request::Configure(settings) = &request {
@@ -137,9 +137,12 @@ async fn save_backup(encoded: String, service: tauri::State<'_, Engine>) -> Resu
             return Err("Неверный формат резервной копии.".into());
         }
         let Some(mut path) = rfd::FileDialog::new()
-            .set_title(language.text("Сохранить резервную копию Chuma", "Save Chuma backup"))
-            .set_file_name("Chuma.chuma")
-            .add_filter("Chuma", &["chuma"])
+            .set_title(language.text(
+                "Сохранить резервную копию Chuma Connect",
+                "Save Chuma Connect backup",
+            ))
+            .set_file_name("Chuma Connect.chuma")
+            .add_filter("Chuma Connect", &["chuma"])
             .save_file()
         else {
             return Ok(false);
@@ -178,7 +181,7 @@ fn show(app: &AppHandle) {
 
 fn tray_labels(language: Language) -> [&'static str; 5] {
     [
-        language.text("Открыть Chuma", "Open Chuma"),
+        language.text("Открыть Chuma Connect", "Open Chuma Connect"),
         language.text("Подключить выбранный сервер", "Connect to selected server"),
         language.text("Отключить", "Disconnect"),
         language.text("Обновить подписки", "Refresh subscriptions"),
@@ -209,7 +212,7 @@ fn tray(app: &AppHandle, image: tauri::image::Image<'static>) -> tauri::Result<(
     TrayIconBuilder::with_id(app_icon::TRAY_ID)
         .menu(&menu)
         .icon(image)
-        .tooltip("Chuma")
+        .tooltip("Chuma Connect")
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|icon, event| {
             if matches!(
@@ -268,7 +271,11 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
         .manage(releases::Releases::default())
         .plugin(tauri_plugin_single_instance::init(|app, _, _| show(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_autostart::Builder::new().build())
+        .plugin(
+            tauri_plugin_autostart::Builder::new()
+                .app_name("Chuma")
+                .build(),
+        )
         .setup(|app| {
             let language = initial_language();
             let service = Engine::open_default_with_language(language)
@@ -343,13 +350,13 @@ fn run() -> std::result::Result<(), Box<dyn std::error::Error>> {
 fn main() {
     if let Err(error) = run() {
         let text = match initial_language() {
-            Language::Russian => format!("Не удалось открыть Chuma.\n{error}"),
-            Language::English => format!("Couldn’t open Chuma.\n{error}"),
+            Language::Russian => format!("Не удалось открыть Chuma Connect.\n{error}"),
+            Language::English => format!("Couldn’t open Chuma Connect.\n{error}"),
         };
         #[cfg(debug_assertions)]
         eprintln!("{text}");
         rfd::MessageDialog::new()
-            .set_title("Chuma")
+            .set_title("Chuma Connect")
             .set_level(rfd::MessageLevel::Error)
             .set_description(text)
             .show();
@@ -373,7 +380,7 @@ mod tests {
         assert_eq!(
             tray_labels(Language::English),
             [
-                "Open Chuma",
+                "Open Chuma Connect",
                 "Connect to selected server",
                 "Disconnect",
                 "Refresh subscriptions",
@@ -383,7 +390,7 @@ mod tests {
         assert_eq!(
             tray_labels(Language::Russian),
             [
-                "Открыть Chuma",
+                "Открыть Chuma Connect",
                 "Подключить выбранный сервер",
                 "Отключить",
                 "Обновить подписки",

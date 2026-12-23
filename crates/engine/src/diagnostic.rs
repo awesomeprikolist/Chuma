@@ -86,8 +86,8 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         "Сервер используется как первый узел цепочки. Выберите другой узел или отключите цепочку в настройках подключения." => {
             "This server is the first hop in a chain. Choose another first hop or turn off chaining in Connection settings."
         }
-        "Не удалось прочитать профили Chuma. Файл оставлен без изменений." => {
-            "Couldn’t read Chuma profiles. The file is unchanged."
+        "Не удалось прочитать профили Chuma Connect. Файл оставлен без изменений." => {
+            "Couldn’t read Chuma Connect profiles. The file is unchanged."
         }
         "Версия хранилища не поддерживается." => {
             "This storage version is unsupported."
@@ -162,8 +162,8 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         "Профиль отключает проверку сертификата. Исправьте его параметры TLS или явно разрешите это в настройках." => {
             "This profile disables certificate verification. Check its TLS settings or explicitly allow unverified profiles in Settings."
         }
-        "Внешний сервер не может указывать на локальный порт Chuma." => {
-            "A remote server cannot point to Chuma’s local port."
+        "Внешний сервер не может указывать на локальный порт Chuma Connect." => {
+            "A remote server cannot point to Chuma Connect’s local port."
         }
         "Неверное действие по умолчанию." => "Invalid default action.",
         "Для запуска Xray нужны оба ядра. Экспортируйте сам профиль." => {
@@ -216,8 +216,8 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         }
         // import/formats.rs
         "Слишком много уровней JSON." => "Too many levels of JSON nesting.",
-        "Из конфигурации будут взяты только серверы. Входы, DNS и маршруты задаются в Chuma." => {
-            "Only servers will be imported. Configure inbounds, DNS and routes in Chuma."
+        "Из конфигурации будут взяты только серверы. Входы, DNS и маршруты задаются в Chuma Connect." => {
+            "Only servers will be imported. Configure inbounds, DNS and routes in Chuma Connect."
         }
         "У записи Clash нет порта." => "The Clash entry has no port.",
         "Плагин Shadowsocks из Clash не поддерживается." => {
@@ -293,7 +293,7 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
             "This source contains no supported servers."
         }
         "Часть профилей отключает проверку сертификатов. Запуск таких профилей по умолчанию запрещён." => {
-            "Some profiles disable certificate verification. Chuma blocks these profiles by default."
+            "Some profiles disable certificate verification. Chuma Connect blocks these profiles by default."
         }
         "Слишком много вложенных форматов." => {
             "Too many nested formats."
@@ -455,8 +455,8 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         }
         "Не найден каталог приложения." => "Application folder not found.",
         "Ошибка пути к ядру." => "Invalid core path.",
-        "Ядро не найдено. Проверьте папку runtime рядом с Chuma." => {
-            "Core not found. Check the runtime folder next to Chuma."
+        "Ядро не найдено. Проверьте папку runtime рядом с Chuma Connect." => {
+            "Core not found. Check the runtime folder next to Chuma Connect."
         }
         "Контрольная сумма sing-box или libcronet.dll не совпадает. Восстановите папку runtime из сборки." => {
             "The checksum for sing-box or libcronet.dll doesn’t match. Restore the runtime folder from the original package."
@@ -506,14 +506,14 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         "Права администратора есть." => {
             "Administrator privileges are available."
         }
-        "Для запуска откройте Chuma от имени администратора." => {
-            "Run Chuma as administrator to start TUN."
+        "Для запуска откройте Chuma Connect от имени администратора." => {
+            "Run Chuma Connect as administrator to start TUN."
         }
         "Не удалось выделить локальный порт." => {
             "Couldn’t allocate a local port."
         }
-        "Для TUN закройте Chuma и запустите программу от имени администратора." => {
-            "To use TUN, close Chuma and run it as administrator."
+        "Для TUN закройте Chuma Connect и запустите программу от имени администратора." => {
+            "To use TUN, close Chuma Connect and run it as administrator."
         }
         "Не удалось выделить порт для проверки." => {
             "Couldn’t allocate a test port."
@@ -551,7 +551,7 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         "Не удалось подтвердить текущий маршрут. Переподключитесь к серверу." => {
             "Couldn’t confirm the current route. Reconnect to the server."
         }
-        "Приложение закрывается." => "Chuma is closing.",
+        "Приложение закрывается." => "Chuma Connect is closing.",
         "Маршруты сохранены." => "Routes saved.",
         "Маршруты применены. Подключение возобновлено." => {
             "Routes applied. Reconnected."
@@ -702,7 +702,7 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
             "StealthSurf hasn’t returned the configuration yet. Try again later or paste a direct vless:// link from the configuration page."
         }
         "Сервис предложил переход на другой адрес. Ссылка не передавалась на другие сайты." => {
-            "The service requested a redirect. Chuma didn’t share the link with other sites."
+            "The service requested a redirect. Chuma Connect didn’t share the link with other sites."
         }
         // vault.rs
         "Слишком большой файл." => "The file is too large.",
@@ -715,14 +715,14 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         "Не удалось определить каталог данных пользователя." => {
             "Couldn’t find the user data folder."
         }
-        "Не удалось создать каталог Chuma." => {
-            "Couldn’t create the Chuma folder."
+        "Не удалось создать каталог Chuma Connect." => {
+            "Couldn’t create the Chuma Connect folder."
         }
-        "Нет доступа к каталогу Chuma." => {
-            "Access to the Chuma folder was denied."
+        "Нет доступа к каталогу Chuma Connect." => {
+            "Access to the Chuma Connect folder was denied."
         }
-        "Chuma уже использует эти данные. Закройте второй экземпляр приложения или chumactl." => {
-            "Chuma is already using this data. Close the other instance of Chuma or chumactl."
+        "Chuma Connect уже использует эти данные. Закройте второй экземпляр приложения или chumactl." => {
+            "Chuma Connect is already using this data. Close the other instance of Chuma Connect or chumactl."
         }
         "Файл 0600" => "File mode 0600",
         "Объём сохранённых профилей превысил 32 МБ." => {
@@ -757,15 +757,15 @@ pub(crate) fn translate(language: Language, text: &str) -> &str {
         "Не удалось защитить резервную копию." => {
             "Couldn’t protect the backup."
         }
-        "Это не резервная копия Chuma версии 1." => {
-            "This file isn’t a version 1 Chuma backup."
+        "Это не резервная копия Chuma Connect версии 1." => {
+            "This file isn’t a version 1 Chuma Connect backup."
         }
         "Неверный пароль или файл повреждён." => {
             "Wrong password or damaged file."
         }
         // desktop/src/main.rs
         "Значок в области уведомлений недоступен. Закрытие окна завершит работу." => {
-            "The tray icon is unavailable. Closing the window will exit Chuma."
+            "The tray icon is unavailable. Closing the window will exit Chuma Connect."
         }
         // cli/src/main.rs
         "Не удалось открыть файл." => "Couldn’t open the file.",

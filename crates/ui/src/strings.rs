@@ -27,6 +27,7 @@ pub(super) trait Labels: Copy {
     labels! {
         language_label: "Язык" => "Language";
         review: "Проверить" => "Review";
+        default_agent: "По умолчанию" => "Default";
         reset_defaults: "По умолчанию" => "Reset to defaults";
 
         // Activity
@@ -106,7 +107,7 @@ pub(super) trait Labels: Copy {
         configuration: "Конфигурация" => "Configuration";
         subscription_url: "Ссылка на подписку" => "Subscription URL";
         url_placeholder: "https:// или vless://" => "https:// or vless://";
-        direct_link_hint: "Прямая ссылка на сервер. Проверка пройдёт локально." => "Direct server link. Chuma will check it locally.";
+        direct_link_hint: "Прямая ссылка на сервер. Проверка пройдёт локально." => "Direct server link. Chuma Connect will check it locally.";
         http_warning: "HTTP передаёт ссылку без шифрования. Используйте HTTPS, если он доступен." => "HTTP sends this link without encryption. Use HTTPS if available.";
         link_or_config: "Ссылка или конфигурация" => "Link or configuration";
         config_example: "vless://…\ntrojan://…\n\nJSON, Base64, Clash YAML, WireGuard или OpenVPN" => "vless://…\ntrojan://…\n\nJSON, Base64, Clash YAML, WireGuard or OpenVPN";
@@ -159,7 +160,7 @@ pub(super) trait Labels: Copy {
         delete_profile_hint: "Профиль и его правила будут удалены после сохранения изменений." => "The profile and its rules will be removed when you save your changes.";
         remove: "Убрать" => "Remove";
         json_error: "Проверьте синтаксис и идентификатор активного профиля." => "Check the syntax and the active profile ID.";
-        route_format: "Формат Chuma. Импорт заменит список профилей после сохранения." => "Chuma format. Saving will replace your current profiles with the imported list.";
+        route_format: "Формат Chuma Connect. Импорт заменит список профилей после сохранения." => "Chuma Connect format. Saving will replace your current profiles with the imported list.";
         route_json: "JSON маршрутов" => "Routing JSON";
         apply_to_draft: "Применить к черновику" => "Apply to draft";
 
@@ -242,7 +243,7 @@ pub(super) trait Labels: Copy {
         minimize: "Свернуть" => "Minimize";
         maximize: "Развернуть или восстановить" => "Maximize or restore";
         close: "Закрыть" => "Close";
-        missing_core: "Ядро недоступно. Убедитесь, что папка runtime находится рядом с Chuma." => "Core unavailable. Check that the runtime folder is next to Chuma.";
+        missing_core: "Ядро недоступно. Убедитесь, что папка runtime находится рядом с Chuma Connect." => "Core unavailable. Check that the runtime folder is next to Chuma Connect.";
         main_menu: "Основное меню" => "Main menu";
         waiting: "Ожидание…" => "Waiting…";
         drop_file: "Отпустите файл для импорта" => "Drop file to import";
@@ -250,7 +251,7 @@ pub(super) trait Labels: Copy {
 
         // Updates
         wait_for_connection: "Дождитесь завершения операции с подключением." => "Wait for the connection to finish changing.";
-        disconnect_notice: "После проверки подписи Chuma отключится от сервера для установки обновления." => "Once the signature is verified, Chuma will disconnect from the server to install the update.";
+        disconnect_notice: "После проверки подписи Chuma Connect отключится от сервера для установки обновления." => "Once the signature is verified, Chuma Connect will disconnect from the server to install the update.";
         disconnect_and_update: "Отключиться и обновить" => "Disconnect and update";
         wait_for_tests: "Дождитесь окончания проверок и обновления подписок." => "Wait for tests and subscription updates to finish.";
         finish_setting: "Завершите ввод перед установкой." => "Finish editing the field before installing.";
@@ -265,7 +266,7 @@ pub(super) trait Labels: Copy {
         starting_download: "Начинаем загрузку…" => "Starting download…";
         later: "Позже" => "Later";
         update_now: "Обновить сейчас" => "Update now";
-        update_details: "Chuma скачает обновление с GitHub, проверит подпись и перезапустится после установки. Подписки и настройки сохранятся." => "Chuma will download the update from GitHub, verify its signature and restart after installation. Your subscriptions and settings will be preserved.";
+        update_details: "Chuma Connect скачает обновление с GitHub, проверит подпись и перезапустится после установки. Подписки и настройки сохранятся." => "Chuma Connect will download the update from GitHub, verify its signature and restart after installation. Your subscriptions and settings will be preserved.";
 
         // Routing
         exact_domain: "Точный домен" => "Exact domain";
@@ -331,9 +332,9 @@ pub(super) trait Labels: Copy {
         auto_connect: "Подключаться при запуске" => "Connect on startup";
         auto_connect_hint: "Используется последний выбранный сервер." => "Uses the last selected server.";
         close_to_tray: "Сворачивать в трей при закрытии" => "Minimize to tray on close";
-        close_to_tray_hint: "Для полного выхода используйте меню значка Chuma." => "To quit Chuma, use the tray icon menu.";
+        close_to_tray_hint: "Для полного выхода используйте меню значка Chuma Connect." => "To quit Chuma Connect, use the tray icon menu.";
         smooth_transitions: "Плавные переходы" => "Smooth transitions";
-        motion_hint: "Анимации в Chuma работают независимо от настроек Windows." => "Animations in Chuma are independent of Windows settings.";
+        motion_hint: "Анимации в Chuma Connect работают независимо от настроек Windows." => "Animations in Chuma Connect are independent of Windows settings.";
         hide_addresses: "Скрывать адреса" => "Hide addresses";
         hide_addresses_hint: "Маскировать адреса серверов и источников в списках." => "Mask server and source addresses in lists.";
         disconnect_for_network: "Отключитесь, чтобы изменить сетевые параметры." => "Disconnect to change network settings.";
@@ -348,7 +349,7 @@ pub(super) trait Labels: Copy {
         sniff_hint: "Для маршрутизации по домену в режиме TUN." => "Use detected domains for routing in TUN mode.";
         dns_tun: "DNS и адаптер TUN" => "DNS and TUN adapter";
         check_tun: "Проверить TUN" => "Check TUN";
-        run_as_admin: "Для создания виртуального адаптера откройте Chuma от имени администратора." => "Run Chuma as administrator to create the virtual adapter.";
+        run_as_admin: "Для создания виртуального адаптера откройте Chuma Connect от имени администратора." => "Run Chuma Connect as administrator to create the virtual adapter.";
         dns_hint: "Для разрешения адреса самого VPN-сервера используется системный DNS." => "System DNS resolves the VPN server’s own address.";
         google_dns: "Google · DoH через прокси" => "Google · DoH via proxy";
         cloudflare_dns: "Cloudflare · DoH через прокси" => "Cloudflare · DoH via proxy";
@@ -403,7 +404,7 @@ pub(super) trait Labels: Copy {
         connections(count): "Соединений — {count}" => "Connections — {count}";
         total(value): "Всего {value}" => "Total {value}";
         rate(value): "{value}/с" => "{value}/s";
-        delete_group_hint(name): "Из списка исчезнет группа «{name}» вместе с её серверами. Подписка у провайдера останется активной." => "This will remove “{name}” and its servers from Chuma. Your subscription with the provider will stay active.";
+        delete_group_hint(name): "Из списка исчезнет группа «{name}» вместе с её серверами. Подписка у провайдера останется активной." => "This will remove “{name}” and its servers from Chuma Connect. Your subscription with the provider will stay active.";
         delete_servers_hint(count): "Будет удалено — {count}. Серверы из подписок могут вернуться при следующем обновлении." => "This will remove {count}. Servers from subscriptions may return on the next refresh.";
         every_hours(n): "Раз в {n} ч" => "Every {n} h";
         replace_link_hint(name): "Новая ссылка для группы «{name}». Перед заменой вы увидите список серверов." => "New link for “{name}”. Review the servers before replacing the link.";
@@ -419,7 +420,7 @@ pub(super) trait Labels: Copy {
         select_server(name): "Отметить {name}" => "Select {name}";
         favorite_name(name): "Избранное · {name}" => "Favorite · {name}";
         actions_for(name): "Действия · {name}" => "Actions · {name}";
-        update_title(v): "Доступна Chuma {v}" => "Chuma {v} is available";
+        update_title(v): "Доступна Chuma Connect {v}" => "Chuma Connect {v} is available";
         new_version(version): "Доступна версия {version}." => "Version {version} is available.";
         downloading(percent): "Загрузка · {percent}%" => "Downloading · {percent}%";
         rule_summary(index, condition): "Правило {index} · {condition}" => "Rule {index} · {condition}";
@@ -449,9 +450,13 @@ pub(super) fn feedback(language: Language, message: &str) -> &str {
         "Ошибка проверки обновлений." => "Couldn’t check for updates.",
         "Ошибка установки обновления." => "Couldn’t install the update.",
         "Ошибка операции." => "Operation failed.",
-        "Нет связи с приложением Chuma." => "Can’t reach Chuma.",
+        "Нет связи с приложением Chuma Connect." => {
+            "Can’t reach Chuma Connect."
+        }
         "Нет ответа от приложения." => "No response from the app.",
-        "Ошибка чтения данных Chuma." => "Couldn’t read data from Chuma.",
+        "Ошибка чтения данных Chuma Connect." => {
+            "Couldn’t read data from Chuma Connect."
+        }
         "Не удалось получить список приложений." => {
             "Couldn’t load the app list."
         }
@@ -478,8 +483,8 @@ pub(super) fn feedback(language: Language, message: &str) -> &str {
         "Не удалось открыть список программ." => {
             "Couldn’t open the app list."
         }
-        "Для вставки вернитесь в окно Chuma." => {
-            "Return to Chuma to paste."
+        "Для вставки вернитесь в окно Chuma Connect." => {
+            "Return to Chuma Connect to paste."
         }
         "Не удалось прочитать буфер обмена." => {
             "Couldn’t read the clipboard."
@@ -495,8 +500,8 @@ pub(super) fn feedback(language: Language, message: &str) -> &str {
         }
         "Слишком большой запрос." => "The request is too large.",
         "Неизвестный запрос к клиенту." => "Unknown client request.",
-        "Дождитесь завершения обновления Chuma." => {
-            "Wait for Chuma to finish updating."
+        "Дождитесь завершения обновления Chuma Connect." => {
+            "Wait for Chuma Connect to finish updating."
         }
         "Не удалось изменить автозапуск." => {
             "Couldn’t change the startup setting."
@@ -526,8 +531,8 @@ pub(super) fn feedback(language: Language, message: &str) -> &str {
         "Не удалось проверить обновления на GitHub. Повторите позже." => {
             "Couldn’t check GitHub for updates. Try again later."
         }
-        "В релизе нет подходящего установщика Chuma." => {
-            "This release has no compatible Chuma installer."
+        "В релизе нет подходящего установщика Chuma Connect." => {
+            "This release has no compatible Chuma Connect installer."
         }
         "Подключение изменилось. Проверьте его состояние и повторите попытку." => {
             "The connection changed. Check its status and try again."
@@ -538,8 +543,8 @@ pub(super) fn feedback(language: Language, message: &str) -> &str {
         "Дождитесь завершения проверок и обновления подписок." => {
             "Wait for tests and subscription updates to finish."
         }
-        "Сначала проверьте доступную версию Chuma." => {
-            "Check for a newer version of Chuma first."
+        "Сначала проверьте доступную версию Chuma Connect." => {
+            "Check for a newer version of Chuma Connect first."
         }
         "Не удалось загрузить обновление или подтвердить его подпись. Установка отменена." => {
             "Couldn’t download the update or verify its signature. Installation canceled."

@@ -25,6 +25,6 @@ init().catch(async () => {
   try { language = await tauri.core.invoke('ui_language'); } catch { /* Native shell unavailable. */ }
   document.documentElement.lang = language === 'en' ? 'en' : 'ru';
   document.getElementById('root').textContent = language === 'en'
-    ? 'Couldn’t start the Chuma interface. Check the installation and WebView2 version.'
-    : 'Не удалось запустить интерфейс Chuma. Проверьте целостность сборки и версию WebView2.';
+    ? 'Couldn’t start the Chuma Connect interface. Check the installation and WebView2 version.'
+    : 'Не удалось запустить интерфейс Chuma Connect. Проверьте целостность сборки и версию WebView2.';
 });

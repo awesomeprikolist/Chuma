@@ -1,4 +1,4 @@
-//! Native Chuma interface, compiled to WebAssembly.
+//! Native Chuma Connect interface, compiled to WebAssembly.
 mod activity;
 mod bridge;
 mod dialogs;
@@ -746,7 +746,7 @@ impl Component for App {
                     link.send_message(Msg::State(bridge::call(Request::Poll { revision }).await))
                 });
                 // Retry a queued offer after the user closes a dialog, saves
-                // an edit, or restores Chuma from the tray.
+                // an edit, or restores Chuma Connect from the tray.
                 return self.offer_update();
             }
             Msg::State(result) => {
@@ -967,7 +967,7 @@ impl Component for App {
     fn view(&self, ctx: &Ctx) -> Html {
         let lang = self.lang();
         if !self.ready {
-            return html! {<div class="boot"><strong>{"Chuma"}</strong>
+            return html! {<div class="boot"><strong>{"Chuma Connect"}</strong>
                 if !self.error.is_empty(){<p>{strings::feedback(lang, &self.error).to_owned()}</p>}else{{spin()}}
             </div>};
         }
@@ -1040,8 +1040,8 @@ impl Component for App {
                 </div></section>
             </div>
             <footer class="dock" data-tauri-drag-region="true">
-                <div class="brand" data-tauri-drag-region="true" title={format!("Chuma {}",VERSION)}>
-                    if !empty {<span>{"Chuma"}</span>}
+                <div class="brand" data-tauri-drag-region="true" title={format!("Chuma Connect {}",VERSION)}>
+                    if !empty {<span>{"Chuma Connect"}</span>}
                 </div>
                 <nav aria-label={lang.main_menu()}>
                     {for Page::NAV.into_iter().map(|p|html!{

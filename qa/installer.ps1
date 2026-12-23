@@ -9,7 +9,7 @@ try {
     $ver=(Get-Content 'crates/desktop/tauri.conf.json' -Raw | ConvertFrom-Json).version
     $dest=Join-Path $root ('.tools/check-nsis-'+[Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $dest|Out-Null
-    $setup=Join-Path $root 'dist/Chuma-Setup-x64.exe'
+    $setup=Join-Path $root 'dist/Chuma-Connect-Setup.exe'
     & $SevenZip x -y "-o$dest" $setup | Select-Object -Last 5
     if($LASTEXITCODE){throw 'NSIS archive extraction failed'}
     $files=Get-Content 'dist/Chuma/SHA256SUMS.txt'
@@ -26,6 +26,9 @@ try {
     }
     if(($icons | Sort-Object -Unique).Count -ne 8){throw 'Duplicate taskbar icons'}
     $exe=Join-Path $dest 'chuma.exe'
+    foreach ($file in @($setup,$exe)) {
+        if ((Get-Item -LiteralPath $file).VersionInfo.ProductName -cne 'Chuma Connect') {throw "Wrong product name for $file"}
+    }
     if((Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -ne $ver){throw 'Wrong executable version'}
     Write-Output "Verified $($files.Count) NSIS payload files and client version $ver."
     $data=Join-Path $dest 'test-profile'

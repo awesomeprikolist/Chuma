@@ -226,7 +226,7 @@ impl App {
         let theme = |t: Theme, class: &str, name: &str, glyph: &str| {
             html! {
                 <button type="button" class={classes!("theme-option",class.to_string(),(d.theme==t).then_some("chosen"))} onclick={ctx.link().callback(move |_|Msg::Pick(Choice::Theme(t)))} aria-pressed={(d.theme==t).to_string()}>
-                    <div class="theme-sample" aria-hidden="true"><div class="sample-art"/><div class="sample-caption">{"Chuma"}</div><span class="sample-dock"><i/><i/><i/><i/><i/></span></div>
+                    <div class="theme-sample" aria-hidden="true"><div class="sample-art"/><div class="sample-caption">{"Chuma Connect"}</div><span class="sample-dock"><i/><i/><i/><i/><i/></span></div>
                     <span>{icon(glyph)}{name.to_owned()}if d.theme==t{{icon("check")}}</span>
                 </button>
             }

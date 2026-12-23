@@ -206,7 +206,7 @@ impl App {
                 if import{<option value={u16::MAX.to_string()} selected={n==u16::MAX}>{lang.provider_interval()}</option>}
                 if n!=u16::MAX && ![0,1,3,6,12,24,72,168].contains(&n){<option selected=true value={n.to_string()}>{lang.every_hours(n)}</option>}
             </select></label>
-            <label class="field"><span>{"User-Agent"}</span><input type="text" class="input" value={agent.clone()} placeholder="Chuma" maxlength="256" oninput={ctx.link().callback(move|e|edit(move|a|{
+            <label class="field"><span>{"User-Agent"}</span><input type="text" class="input" value={agent.clone()} placeholder={lang.default_agent()} maxlength="256" oninput={ctx.link().callback(move|e|edit(move|a|{
                 if import{a.form.import.agent=int_value(e)}else{a.form.agent=int_value(e)}
             }))}/></label>
         </div>}

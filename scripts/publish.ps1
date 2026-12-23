@@ -19,13 +19,15 @@ try{
     $repo=$Matches[1]
     $tag="v$version"
     $stage=Join-Path $Project ".tools/release/$version"
-    $setup=Join-Path $Project 'dist/Chuma-Setup-x64.exe'
+    $setup=Join-Path $Project 'dist/Chuma-Connect-Setup.exe'
+    $legacy=Join-Path $stage 'Chuma-Setup-x64.exe'
     $meta=Join-Path $stage 'latest.json'
     $manifest=Get-Content -LiteralPath $meta -Raw|ConvertFrom-Json
     if($manifest.version -ne $version -or
        $manifest.platforms.'windows-x86_64'.url -cne "https://github.com/$repo/releases/download/$tag/Chuma-Setup-x64.exe"){throw 'Wrong release manifest.'}
     $hash=(Get-FileHash -LiteralPath $setup).Hash.ToLowerInvariant()
-    if((Get-Content -LiteralPath "$stage/SHA256SUMS.txt") -ne "$hash  Chuma-Setup-x64.exe"){throw 'Installer hash mismatch'}
+    if((Get-Content -LiteralPath "$stage/SHA256SUMS.txt") -ne "$hash  Chuma-Connect-Setup.exe" -or
+       (Get-FileHash -LiteralPath $legacy).Hash -ne $hash){throw 'Installer hash mismatch'}
     $dirty=git status --porcelain=v1
     if($LASTEXITCODE -or $dirty){throw 'Commit changes before publishing.'}
     $sha=git rev-parse HEAD
@@ -41,14 +43,14 @@ try{
     if($LASTEXITCODE -or $tags -contains "refs/tags/$tag"){throw 'Use a new tag.'}
     cargo test --locked -p chuma --features release-check verify_local_release
     if($LASTEXITCODE){throw 'Local updater check failed.'}
-    $notes=if($NotesFile){Get-Content -LiteralPath $NotesFile -Raw}else{"Chuma $version для Windows x64"}
+    $notes=if($NotesFile){Get-Content -LiteralPath $NotesFile -Raw}else{"Chuma Connect $version для Windows x64"}
     $body=Join-Path $stage 'release.md'
-    @($notes.Trim(),'','Для установки скачайте **Chuma-Setup-x64.exe**. Файл latest.json нужен встроенной проверке обновлений.','','SHA-256','',('    '+$hash)) | Set-Content -LiteralPath $body -Encoding utf8NoBOM
-    & $gh release create $tag $setup $meta --repo $repo --draft --target $sha --title "Chuma $version" --notes-file $body
+    @($notes.Trim(),'','Для установки скачайте **Chuma-Connect-Setup.exe**. Для автообновления прежних версий доступны идентичный файл Chuma-Setup-x64.exe и манифест latest.json.','','SHA-256','',('    '+$hash)) | Set-Content -LiteralPath $body -Encoding utf8NoBOM
+    & $gh release create $tag $setup $legacy $meta --repo $repo --draft --target $sha --title "Chuma Connect $version" --notes-file $body
     if($LASTEXITCODE){throw 'Release upload failed.'}
     $draft=& $gh api "repos/$repo/releases?per_page=100" | ConvertFrom-Json | ForEach-Object {$_} | Where-Object {$_.tag_name -ceq $tag}
-    if($LASTEXITCODE -or !$draft.draft -or $draft.assets.Count -ne 2){throw 'Unexpected draft state.'}
-    foreach($path in $setup,$meta){
+    if($LASTEXITCODE -or !$draft.draft -or $draft.assets.Count -ne 3){throw 'Unexpected draft state.'}
+    foreach($path in $setup,$legacy,$meta){
         $asset=$draft.assets |Where-Object {$_.name -ceq [IO.Path]::GetFileName($path)}
         if(!$asset -or $asset.digest -ne ('sha256:'+(Get-FileHash -LiteralPath $path).Hash)){throw 'GitHub asset hash mismatch. Draft left unpublished.'}
     }

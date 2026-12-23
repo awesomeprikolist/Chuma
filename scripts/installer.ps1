@@ -64,9 +64,35 @@ try {
         & $cli bundle --ci --bundles nsis --config $bundleConfig --no-binary-patching
         if($LASTEXITCODE){throw 'NSIS packaging failed'}
     } finally { Pop-Location }
-    $installerName='Chuma-Setup-x64.exe'
+    # Tauri derives the Windows registry keys from the display name. Keep the
+    # original keys so in-place updates find the existing path, language and
+    # uninstaller. Reuse the exact NSIS input and tools produced by this bundle.
+    $nsis=Join-Path $Project 'target/release/nsis/x64'
+    $source=Get-Content -LiteralPath "$nsis/installer.nsi" -Raw
+    $stableKeys=@{
+        '!define UNINSTKEY "${WINDOWSUNINSTKEY}\${PRODUCTNAME}"'='!define UNINSTKEY "${WINDOWSUNINSTKEY}\Chuma"'
+        '!define MANUPRODUCTKEY "${MANUKEY}\${PRODUCTNAME}"'='!define MANUPRODUCTKEY "${MANUKEY}\Chuma"'
+        'DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"'='DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Chuma"'
+    }
+    foreach($line in $stableKeys.Keys){
+        if(!$source.Contains($line)){throw "Unexpected Tauri NSIS template. Missing $line"}
+        $source=$source.Replace($line,$stableKeys[$line])
+    }
+    if(!$source.Contains('!define PRODUCTNAME "Chuma Connect"') -or !$source.Contains('installer-hooks.nsh') -or
+       !$source.Contains(('!define VERSION "' + $version + '"'))){throw 'Wrong NSIS input'}
+    $source | Set-Content -LiteralPath "$nsis/connect.nsi" -Encoding utf8NoBOM
+    $compiler=Get-Item -Path 'target/.tauri/NSIS-*/makensis.exe'
+    if(@($compiler).Count -ne 1){throw 'Expected one Tauri NSIS installation.'}
+    Push-Location $nsis
+    try {
+        & $compiler.FullName /V2 /INPUTCHARSET UTF8 "/DADDITIONALPLUGINSPATH=$Project\target\.tauri\NSIS-plugins" connect.nsi
+        if($LASTEXITCODE){throw 'NSIS compatibility build failed'}
+    } finally { Pop-Location }
+    $installerName='Chuma-Connect-Setup.exe'
+    $updateName='Chuma-Setup-x64.exe'
     $stagedInstaller=Join-Path $stage $installerName
-    Copy-Item -LiteralPath "target/release/bundle/nsis/Chuma_$($version)_x64-setup.exe" -Destination $stagedInstaller -Force
+    Copy-Item -LiteralPath "$nsis/nsis-output.exe" -Destination $stagedInstaller -Force
+    Copy-Item -LiteralPath $stagedInstaller -Destination "target/release/bundle/nsis/$($meta.productName)_$($version)_x64-setup.exe" -Force
     if((Get-Item -LiteralPath $stagedInstaller).Length -lt 30MB){throw 'Package is missing the networking components.'}
     if($SignUpdate) {
         # Only the signing subprocess receives the key. Neither the command line
@@ -97,10 +123,12 @@ try {
         $signature=[IO.File]::ReadAllText("$stagedInstaller.sig").Trim()
         $text=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($signature))
         if(!$text.Contains($version) -or !$text.Contains('trusted comment:')){throw 'Missing signed version'}
-        $entry=[ordered]@{signature=$signature;url="https://github.com/$repo/releases/download/v$version/$installerName"}
+        # Older clients allow only this exact asset URL. Both assets are identical.
+        Copy-Item -LiteralPath $stagedInstaller -Destination "$stage/$updateName" -Force
+        $entry=[ordered]@{signature=$signature;url="https://github.com/$repo/releases/download/v$version/$updateName"}
         $manifest=[ordered]@{
             version=$version
-            notes="Chuma $version"
+            notes="Chuma Connect $version"
             pub_date=[DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')
             platforms=@{'windows-x86_64'=$entry}
         }

@@ -41,7 +41,7 @@ img,.icon { display:block; pointer-events:none; user-select:none; }
     background-color:currentColor;mask:url("img/wordmark.svg") center/contain no-repeat;
     overflow:hidden;text-indent:-9999px;white-space:nowrap;display:block;
 }
-.boot strong{width:160px;height:60px}
+.boot strong{width:160px;height:69px}
 .boot p {max-width:32em;color:#e3bac1}
 .shell {
     --bg:#000; --color:#f6f5f1; --surface:#151415; --alt:#211f20;
@@ -100,7 +100,7 @@ img,.icon { display:block; pointer-events:none; user-select:none; }
 }
 .brand{height:100%;display:flex;align-items:center;justify-content:flex-start}
 .brand span,.brand img{pointer-events:none}
-.brand span{width:clamp(74px,7vw,98px);height:36px}
+.brand span{width:clamp(82px,8vw,108px);height:46px}
 .win-controls {display:flex;align-items:center}
 .dock nav,.nav-highlight{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch}
 .dock nav{

@@ -14,15 +14,17 @@ mkdirSync(previews,{recursive:true});
 mkdirSync(output+'/variants',{recursive:true});
 copyFileSync('assets/chuma.svg','crates/ui/static/img/chuma.svg');
 // Use the same lettering as a color mask in the dock, welcome and theme previews.
-const lettering = svg.match(/<path [\s\S]*?\/>/)?.[0];
-if (!lettering) throw new Error('Missing Chuma wordmark');
+const lettering = svg.match(/<g [^>]+>([\s\S]+?)<\/g>/)?.[1];
+if (!lettering?.includes('id="connect"')) throw new Error('Missing Chuma Connect wordmark');
 writeFileSync('crates/ui/static/img/wordmark.svg',
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="45 226 550 188">'+lettering+'</svg>\n');
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="45 225 550 234">'+lettering+'</svg>\n');
 
 // Generate the thumbnail, tray image and all Windows DPI sizes from the same
 // drawing. Onyx doubles as the default application and installer resource.
 function writeVariant(name, source) {
-  const parts = sizes.map(width => render(source, width));
+  // Below 48 px the signature would be less than three pixels tall.
+  const compact = source.replace(/<path id="connect"[\s\S]*?\/>/, '').replace('translate(0 -25)', 'translate(0 0)');
+  const parts = sizes.map(width => render(width < 48 ? compact : source, width));
   const head = Buffer.alloc(6 + sizes.length*16);
   head.writeUInt16LE(1,2);
   head.writeUInt16LE(sizes.length,4);
@@ -52,6 +54,6 @@ const colors = {
   plum:      ['#3d1d39', '#ffdae2'],
 };
 for (const [name, [base, ink]] of Object.entries(colors)) {
-  const variant = svg.replace('#0c080a', base).replace('#faf4e9', ink);
+  const variant = svg.replace('#0c080a', base).replaceAll('#faf4e9', ink);
   writeVariant(name, variant);
 }

@@ -7,7 +7,7 @@ use std::{io::Read, path::PathBuf, sync::mpsc, time::Duration};
 #[derive(Parser)]
 #[command(
     version,
-    about = "Chuma · command-line client. Close the app before using the same profile storage.\nChuma · консольный клиент. Закройте окно приложения перед работой с тем же хранилищем."
+    about = "Chuma Connect · command-line client. Close the app before using the same profile storage.\nChuma · консольный клиент. Закройте окно приложения перед работой с тем же хранилищем."
 )]
 struct Args {
     #[arg(
@@ -172,7 +172,7 @@ fn run(selected: &mut Language) -> Result<()> {
         Action::Doctor => {
             let caps = engine.snapshot().capabilities;
             println!(
-                "Chuma {VERSION}\nsing-box {}\nXray {}\n{}\n{}",
+                "Chuma Connect {VERSION}\nsing-box {}\nXray {}\n{}\n{}",
                 caps.core
                     .as_deref()
                     .unwrap_or(lang.text("недоступно", "unavailable")),

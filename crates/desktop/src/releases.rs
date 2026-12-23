@@ -54,7 +54,7 @@ pub async fn check_app_update(
     if let Some(release) = &candidate
         && !expected_asset(&release.version, release.download_url.as_str())
     {
-        return Err("В релизе нет подходящего установщика Chuma.".into());
+        return Err("В релизе нет подходящего установщика Chuma Connect.".into());
     }
     let version = candidate.as_ref().map(|u| u.version.clone());
     *releases.current.lock().unwrap_or_else(|e| e.into_inner()) = candidate;
@@ -103,7 +103,7 @@ pub async fn install_app_update(
         .filter(|update| {
             update.version == version && expected_asset(&version, update.download_url.as_str())
         })
-        .ok_or("Сначала проверьте доступную версию Chuma.")?;
+        .ok_or("Сначала проверьте доступную версию Chuma Connect.")?;
     update.timeout = Some(Duration::from_secs(300));
     let mut done = 0u64;
     let mut last = 0;
@@ -254,7 +254,7 @@ mod release_check {
         peer.join().unwrap();
         assert_eq!(package.version, version);
         assert!(expected_asset(version, package.download_url.as_str()));
-        let mut bytes = fs::read(workspace().join("dist/Chuma-Setup-x64.exe")).unwrap();
+        let mut bytes = fs::read(workspace().join("dist/Chuma-Connect-Setup.exe")).unwrap();
         package.verify(&bytes).unwrap();
         bytes[0] ^= 1;
         assert!(package.verify(&bytes).is_err());
@@ -278,7 +278,7 @@ mod release_check {
             assert_eq!(package.version, version);
             assert!(expected_asset(version, package.download_url.as_str()));
             let bytes = package.download(|_, _| {}, || {}).await.unwrap();
-            assert!(bytes == fs::read(workspace().join("dist/Chuma-Setup-x64.exe")).unwrap());
+            assert!(bytes == fs::read(workspace().join("dist/Chuma-Connect-Setup.exe")).unwrap());
             assert!(current.check().await.unwrap().is_none(), "no update loop");
         });
     }

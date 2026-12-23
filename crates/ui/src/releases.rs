@@ -187,7 +187,7 @@ impl App {
             </button>
         };
         html! {<div class="surface fields app-release" aria-live="polite">
-            {field_row(&format!("Chuma {VERSION}"),&detail,button)}
+            {field_row(&format!("Chuma Connect {VERSION}"),&detail,button)}
         </div>}
     }
 

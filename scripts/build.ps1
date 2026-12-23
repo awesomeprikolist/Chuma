@@ -109,7 +109,7 @@ try {
         foreach ($file in (Get-ChildItem -LiteralPath $roots -File -Recurse)) {
             $rel = [IO.Path]::GetRelativePath($Project,$file.FullName).Replace('\','/')
             if ($rel -match '^(qa/artifacts|crates/desktop/gen|crates/ui/dist)/') {continue}
-            if ($file.Extension -notin @('.rs','.toml','.css','.woff2','.ico','.svg','.png','.manifest','.html','.js','.mjs','.ps1','.md','.txt','.json')) {continue}
+            if ($file.Extension -notin @('.rs','.toml','.css','.woff2','.ico','.svg','.png','.manifest','.html','.js','.mjs','.ps1','.nsh','.md','.txt','.json')) {continue}
             if ($rel -match '^qa/' -and $rel -notmatch '^qa/([\w-]+\.(mjs|ps1)|fixture\.json)$') {continue}
             if ($rel -like 'crates/ui/static/fonts/*' -and $file.Name -notmatch '^(manrope-.*\.woff2|allison-latin-400-normal\.woff2|type\.css|personal\.css)$') {continue}
             $sources += $rel

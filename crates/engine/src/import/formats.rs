@@ -17,7 +17,7 @@ pub(super) fn json_import(v: &Value, out: &mut Parsed, depth: usize) -> Result<(
         }
     } else if v["outbounds"].is_array() || v["endpoints"].is_array() {
         out.warn(
-            "Из конфигурации будут взяты только серверы. Входы, DNS и маршруты задаются в Chuma."
+            "Из конфигурации будут взяты только серверы. Входы, DNS и маршруты задаются в Chuma Connect."
                 .into(),
         );
         for key in ["outbounds", "endpoints"] {

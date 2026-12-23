@@ -60,7 +60,7 @@ try {
   await btn('Проверить обновления').click();
   await page.getByText('Недоступен GitHub').waitFor();
   const before=await checkAtBottom('Проверить обновления');
-  await modal.getByText('Доступна Chuma 1.2.3').waitFor();
+  await modal.getByText('Доступна Chuma Connect 1.2.3').waitFor();
   assert(await btn('Обновить сейчас',modal).isEnabled());
   await shot('update-manual');
   await btn('Позже',modal).click();
@@ -96,7 +96,7 @@ try {
     window.chumaInstallUpdate=async()=>{window.__installs++;throw 'Unexpected download'};
   });
   const draftPosition=await checkAtBottom('Check for updates');
-  await modal.getByRole('heading',{name:'Chuma 1.2.4 is available'}).waitFor();
+  await modal.getByRole('heading',{name:'Chuma Connect 1.2.4 is available'}).waitFor();
   assert(await btn('Update now',modal).isEnabled());
   await shot('update-manual-autosaved-en');
   await page.keyboard.press('Escape');
@@ -135,7 +135,7 @@ try {
     await modal.getByRole('heading',{name:title,exact:true}).waitFor();
     assert.equal(await page.evaluate(()=>window.__installs),0);
   };
-  await offer('Доступна Chuma 1.2.4');
+  await offer('Доступна Chuma Connect 1.2.4');
   assert(await btn('Обновить сейчас',modal).isEnabled(),'must work without opening Settings first');
   assert(await btn('Позже',modal).evaluate(el=>document.activeElement===el),'safe initial focus');
   await shot('update-startup');
@@ -157,7 +157,7 @@ try {
   await page.waitForTimeout(1100);
   assert(await modal.getByText('New source',{exact:true}).isVisible(),'import still open');
   await page.keyboard.press('Escape');
-  await offer('Chuma 1.2.5 is available');
+  await offer('Chuma Connect 1.2.5 is available');
   assert(await btn('Update now',modal).isEnabled());
   await shot('update-en');
   await shot('update-en-small',320,640);
@@ -171,7 +171,7 @@ try {
   assert.equal(await modal.count(),0,'never interrupt an import draft');
   assert.equal(await field.inputValue(),'https://example.org/draft');
   await field.fill('');
-  await offer('Chuma 1.2.6 is available');
+  await offer('Chuma Connect 1.2.6 is available');
   await btn('Later',modal).click();
   await nav('Settings');
   await btn('Connection',page.locator('.page-tabs')).click();
@@ -182,7 +182,7 @@ try {
   await page.waitForTimeout(1150);
   assert.equal(await modal.count(),0,'never restart over a draft');
   await port.blur();
-  await offer('Chuma 1.2.7 is available');
+  await offer('Chuma Connect 1.2.7 is available');
   await btn('Later',modal).click();
   assert.equal(await page.evaluate(()=>window.__installs),0);
   console.log('Manual and background prompts in RU/EN, scroll position, focus, repeat suppression, drafts, retries, progress and explicit consent passed.');

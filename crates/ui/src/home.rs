@@ -118,7 +118,7 @@ impl App {
         html! {<section class="welcome">
             {self.fresco()}
             <div class="frontispiece">
-                <h1>{"Chuma"}</h1>
+                <h1>{"Chuma Connect"}</h1>
                 <button class="welcome-language" type="button" lang={other.code()} aria-label={switch_label}
                     title={switch_label} disabled={self.pending} onclick={ctx.link().callback(move |_| Msg::Pick(Choice::Language(other)))}>
                     {icon("globe")}{other.text("RU","EN")}
